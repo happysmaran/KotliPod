@@ -2,12 +2,20 @@ package com.smaran.kotlipod.core
 
 interface MenuActions {
     fun chooseMusicFolder()
-    fun play(song: Song)
+    fun play(songs: List<Song>, index: Int)
+    fun shuffleAll()
+    fun showNowPlaying()
+    fun cycleShuffle()
+    fun cycleRepeat()
 
     companion object {
         val None: MenuActions = object : MenuActions {
             override fun chooseMusicFolder() = Unit
-            override fun play(song: Song) = Unit
+            override fun play(songs: List<Song>, index: Int) = Unit
+            override fun shuffleAll() = Unit
+            override fun showNowPlaying() = Unit
+            override fun cycleShuffle() = Unit
+            override fun cycleRepeat() = Unit
         }
     }
 }
@@ -21,14 +29,18 @@ object MenuTree {
         songs: () -> List<Song> = { emptyList() },
         musicFolderLabel: () -> String = { "Select Music Folder" },
         actions: MenuActions = MenuActions.None,
+        hasNowPlaying: () -> Boolean = { false },
+        shuffleMode: () -> ShuffleMode = { ShuffleMode.Off },
+        repeatMode: () -> RepeatMode = { RepeatMode.Off },
     ): MenuNode = MenuNode.branch("iPod") {
-        listOf(
+        listOfNotNull(
             MenuNode.branch("Music") { musicMenu(songs, actions) },
             MenuNode.leaf("Photos"),
             MenuNode.branch("Extras") { extrasMenu() },
-            MenuNode.branch("Settings") { settingsMenu(musicFolderLabel, actions) },
-            MenuNode.leaf("Shuffle Songs"),
+            MenuNode.branch("Settings") { settingsMenu(musicFolderLabel, shuffleMode, repeatMode, actions) },
+            MenuNode.action("Shuffle Songs") { actions.shuffleAll() },
             MenuNode.leaf("Backlight"),
+            if (hasNowPlaying()) MenuNode.action("Now Playing") { actions.showNowPlaying() } else null,
         )
     }
 
@@ -52,12 +64,22 @@ object MenuTree {
         MenuNode.leaf("Screen Lock"),
     )
 
-    private fun settingsMenu(musicFolderLabel: () -> String, actions: MenuActions) =
-        listOf(MenuNode.action(musicFolderLabel()) { actions.chooseMusicFolder() }) +
-            listOf("About", "Shuffle", "Repeat", "Backlight", "Brightness").map { MenuNode.leaf(it) }
+    private fun settingsMenu(
+        musicFolderLabel: () -> String,
+        shuffleMode: () -> ShuffleMode,
+        repeatMode: () -> RepeatMode,
+        actions: MenuActions,
+    ) = listOf(
+        MenuNode.action(musicFolderLabel()) { actions.chooseMusicFolder() },
+        MenuNode.leaf("About"),
+        MenuNode.action("Shuffle: ${shuffleMode()}") { actions.cycleShuffle() },
+        MenuNode.action("Repeat: ${repeatMode()}") { actions.cycleRepeat() },
+        MenuNode.leaf("Backlight"),
+        MenuNode.leaf("Brightness"),
+    )
 
     private fun songNodes(songs: List<Song>, actions: MenuActions) =
-        songs.map { song -> MenuNode.action(song.title) { actions.play(song) } }
+        songs.mapIndexed { index, song -> MenuNode.action(song.title) { actions.play(songs, index) } }
 
     private fun artistNodes(songs: List<Song>, actions: MenuActions) =
         songs.groupBy { it.artist }.entries.sortedBy { it.key }.map { (artist, own) ->

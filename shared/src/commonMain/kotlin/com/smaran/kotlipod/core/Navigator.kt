@@ -66,7 +66,10 @@ class Navigator(root: MenuNode, private val visibleRows: Int = DEFAULT_VISIBLE_R
     }
 
     private fun back() {
-        if (stack.size > 1) stack.removeLast()
+        if (stack.size <= 1) return
+        stack.removeLast()
+        // The screen being returned to may have gone stale while it was covered.
+        refresh()
     }
 
     private fun frameFor(node: MenuNode) = Frame(node, node.children())

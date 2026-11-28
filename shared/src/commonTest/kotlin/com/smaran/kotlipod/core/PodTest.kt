@@ -26,7 +26,7 @@ class PodTest {
 
     private class FakePlayer : AudioPlayer {
         override var state = PlaybackState.Stopped
-        override val positionMs = 0L
+        override var positionMs = 0L
         override val durationMs = 0L
         override var onTrackEnded: (() -> Unit)? = null
         var loadedPath: String? = null
@@ -51,7 +51,14 @@ class PodTest {
             state = PlaybackState.Stopped
         }
 
-        override fun seekTo(positionMs: Long) = Unit
+        override fun seekTo(positionMs: Long) {
+            this.positionMs = positionMs
+        }
+
+        fun end() {
+            state = PlaybackState.Stopped
+            onTrackEnded?.invoke()
+        }
         override fun close() = Unit
     }
 
@@ -97,6 +104,8 @@ class PodTest {
         return Harness(picker, player, reports, pod)
     }
 
+    private val Pod.list get() = screen as ListScreen
+
     private fun Pod.openSettings() {
         handle(Input.Scroll(3))
         handle(Input.Select)
@@ -117,7 +126,7 @@ class PodTest {
         val h = harness(FakePicker(), emptyMap())
         h.pod.openSettings()
         assertEquals("Settings", h.pod.screen.title)
-        assertEquals("Select Music Folder", h.pod.screen.rows[0].text)
+        assertEquals("Select Music Folder", h.pod.list.rows[0].text)
     }
 
     @Test
@@ -126,10 +135,10 @@ class PodTest {
         h.pod.openSettings()
         h.pod.selectFolderRow()
 
-        assertEquals("Folder: Rock (2)", h.pod.screen.rows[0].text)
+        assertEquals("Folder: Rock (2)", h.pod.list.rows[0].text)
         h.pod.openSongs()
         assertEquals("Songs", h.pod.screen.title)
-        assertEquals(listOf("Alpha", "Beta"), h.pod.screen.rows.map { it.text })
+        assertEquals(listOf("Alpha", "Beta"), h.pod.list.rows.map { it.text })
     }
 
     @Test
@@ -137,7 +146,7 @@ class PodTest {
         val h = harness(FakePicker(null), emptyMap())
         h.pod.openSettings()
         h.pod.selectFolderRow()
-        assertEquals("Select Music Folder", h.pod.screen.rows[0].text)
+        assertEquals("Select Music Folder", h.pod.list.rows[0].text)
     }
 
     @Test
@@ -147,7 +156,7 @@ class PodTest {
         h.pod.selectFolderRow()
         h.pod.selectFolderRow()
         assertEquals(listOf(null, "/music/Rock"), h.picker.requestedStarts)
-        assertEquals("Folder: Jazz (1)", h.pod.screen.rows[0].text)
+        assertEquals("Folder: Jazz (1)", h.pod.list.rows[0].text)
     }
 
     @Test
@@ -202,7 +211,7 @@ class PodTest {
         val h = harness(FakePicker("/missing"), emptyMap())
         h.pod.openSettings()
         h.pod.selectFolderRow()
-        assertEquals("Folder: missing (0)", h.pod.screen.rows[0].text)
+        assertEquals("Folder: missing (0)", h.pod.list.rows[0].text)
         assertEquals(1, h.reports.size)
     }
 
@@ -216,12 +225,12 @@ class PodTest {
         )
         h.pod.openSettings()
         h.pod.selectFolderRow()
-        assertEquals("Scanning…", h.pod.screen.rows[0].text)
+        assertEquals("Scanning…", h.pod.list.rows[0].text)
         h.pod.selectFolderRow()
 
         runner.finish(1)
         runner.finish(0)
-        assertEquals("Folder: Jazz (1)", h.pod.screen.rows[0].text)
+        assertEquals("Folder: Jazz (1)", h.pod.list.rows[0].text)
     }
 
     @Test
@@ -235,5 +244,103 @@ class PodTest {
         val before = notifications
         runner.finish(0)
         assertEquals(before + 1, notifications)
+    }
+
+    // Leaves the pod on Now Playing for "Alpha", the first of the two rock songs.
+    private fun playingRock(runner: TaskRunner = ImmediateTaskRunner): Harness {
+        val h = harness(FakePicker("/music/Rock"), mapOf("/music/Rock" to rock), runner)
+        h.pod.openSettings()
+        h.pod.selectFolderRow()
+        if (runner is DeferredRunner) runner.finish(0)
+        h.pod.openSongs()
+        h.pod.handle(Input.Select)
+        return h
+    }
+
+    private val Pod.nowPlaying get() = screen as NowPlayingScreen
+
+    @Test
+    fun selectingASongShowsNowPlayingAndMenuReturnsToTheList() {
+        val h = playingRock()
+        assertEquals("Alpha", h.pod.nowPlaying.songTitle)
+        assertEquals(2, h.pod.nowPlaying.trackCount)
+        h.pod.handle(Input.Back)
+        assertEquals("Songs", h.pod.list.title)
+    }
+
+    @Test
+    fun theMainMenuLeadsBackToNowPlaying() {
+        val h = playingRock()
+        repeat(3) { h.pod.handle(Input.Back) }
+        assertEquals("Now Playing", h.pod.list.rows.last().text)
+        h.pod.handle(Input.Scroll(10))
+        h.pod.handle(Input.Select)
+        assertEquals("Alpha", h.pod.nowPlaying.songTitle)
+    }
+
+    @Test
+    fun aTrackEndingMovesOnAndTheLastOneLeavesNowPlaying() {
+        val h = playingRock()
+        h.player.end()
+        assertEquals("/rock/b.mp3", h.player.loadedPath)
+        assertEquals(PlaybackState.Playing, h.player.state)
+        h.player.end()
+        assertEquals("Songs", h.pod.list.title)
+    }
+
+    @Test
+    fun repeatOneReplaysTheSameTrack() {
+        val h = playingRock()
+        h.pod.cycleRepeat()
+        h.player.positionMs = 90_000
+        h.player.end()
+        assertEquals("Alpha", h.pod.nowPlaying.songTitle)
+        assertEquals(0L, h.player.positionMs)
+        assertEquals(PlaybackState.Playing, h.player.state)
+    }
+
+    @Test
+    fun previousRestartsASongUnderWayAndOtherwiseGoesBack() {
+        val h = playingRock()
+        h.pod.handle(Input.Next)
+        h.player.positionMs = 5_000
+        h.pod.handle(Input.Previous)
+        assertEquals("Beta", h.pod.nowPlaying.songTitle)
+        assertEquals(0L, h.player.positionMs)
+        h.pod.handle(Input.Previous)
+        assertEquals("Alpha", h.pod.nowPlaying.songTitle)
+    }
+
+    @Test
+    fun skippingWhilePausedStaysPaused() {
+        val h = playingRock()
+        h.pod.handle(Input.PlayPause)
+        h.pod.handle(Input.Next)
+        assertEquals("/rock/b.mp3", h.player.loadedPath)
+        assertEquals(PlaybackState.Stopped, h.player.state)
+    }
+
+    @Test
+    fun skippingDuringALoadEndsOnTheLatestTrackWithoutOverlappingLoads() {
+        val runner = DeferredRunner()
+        val h = playingRock(runner)
+        h.pod.handle(Input.Next)
+        assertEquals(null, h.player.loadedPath)
+        runner.finish(1)
+        assertEquals(PlaybackState.Stopped, h.player.state)
+        runner.finish(2)
+        assertEquals("/rock/b.mp3", h.player.loadedPath)
+        assertEquals(PlaybackState.Playing, h.player.state)
+    }
+
+    @Test
+    fun shuffleSongsFromTheMainMenuStartsPlaying() {
+        val h = playingRock()
+        repeat(3) { h.pod.handle(Input.Back) }
+        h.pod.handle(Input.Scroll(-10))
+        h.pod.handle(Input.Scroll(4))
+        h.pod.handle(Input.Select)
+        assertEquals(2, h.pod.nowPlaying.trackCount)
+        assertEquals(PlaybackState.Playing, h.player.state)
     }
 }

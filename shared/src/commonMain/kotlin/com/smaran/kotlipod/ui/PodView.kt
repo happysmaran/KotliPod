@@ -46,12 +46,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import com.smaran.kotlipod.core.Input
 import com.smaran.kotlipod.core.ListScreen
+import com.smaran.kotlipod.core.NowPlayingScreen
+import com.smaran.kotlipod.core.RepeatMode
+import com.smaran.kotlipod.core.Screen
+import com.smaran.kotlipod.core.ShuffleMode
 import com.smaran.kotlipod.core.WheelGeometry
 import com.smaran.kotlipod.core.WheelGesture
+import com.smaran.kotlipod.core.audio.PlaybackState
 
 @Composable
 fun PodView(
-    screen: ListScreen,
+    screen: Screen,
     onInput: (Input) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -131,7 +136,7 @@ private fun keyToInput(event: KeyEvent): Input? {
     }
 }
 
-private fun DrawScope.drawPod(screen: ListScreen, text: TextMeasurer) {
+private fun DrawScope.drawPod(screen: Screen, text: TextMeasurer) {
     drawRoundRect(
         color = Palette.Body,
         size = Size(PodLayout.BODY_WIDTH, PodLayout.BODY_HEIGHT),
@@ -153,7 +158,7 @@ private fun DrawScope.drawPod(screen: ListScreen, text: TextMeasurer) {
     drawWheel(text)
 }
 
-private fun DrawScope.drawScreen(screen: ListScreen, text: TextMeasurer) {
+private fun DrawScope.drawScreen(screen: Screen, text: TextMeasurer) {
     val left = PodLayout.SCREEN_LEFT
     val top = PodLayout.SCREEN_TOP
     val width = PodLayout.SCREEN_WIDTH
@@ -165,37 +170,94 @@ private fun DrawScope.drawScreen(screen: ListScreen, text: TextMeasurer) {
             size = Size(width, PodLayout.SCREEN_HEIGHT),
         )
 
-        val firstRow = screen.firstVisibleIndex
-        val endRow = minOf(screen.rows.size, firstRow + screen.visibleRowCount)
-        for (index in firstRow until endRow) {
-            val rowTop = top + PodLayout.TITLE_BAR_HEIGHT + (index - firstRow) * PodLayout.ROW_HEIGHT
-            val rowCenter = rowTop + PodLayout.ROW_HEIGHT / 2f
-            val selected = index == screen.selectedIndex
-            val ink = if (selected) Color.White else Color.Black
-            if (selected) {
-                drawRect(
-                    color = Palette.Selection,
-                    topLeft = Offset(left, rowTop),
-                    size = Size(width, PodLayout.ROW_HEIGHT),
-                )
-            }
-            val row = screen.rows[index]
-            drawLabel(
-                measurer = text,
-                label = row.text,
-                x = left + 8f,
-                centerY = rowCenter,
-                maxWidth = width - 28f,
-                style = TextStyle(fontSize = 12f.toSp(), color = ink),
-            )
-            if (row.hasChildren) drawChevron(left + width - 11f, rowCenter, ink)
+        when (screen) {
+            is ListScreen -> drawList(screen, text)
+            is NowPlayingScreen -> drawNowPlaying(screen, text)
         }
 
-        drawTitleBar(screen.title, text)
+        drawTitleBar(screen.title, screen.playback, text)
     }
 }
 
-private fun DrawScope.drawTitleBar(title: String, text: TextMeasurer) {
+private fun DrawScope.drawList(screen: ListScreen, text: TextMeasurer) {
+    val left = PodLayout.SCREEN_LEFT
+    val top = PodLayout.SCREEN_TOP
+    val width = PodLayout.SCREEN_WIDTH
+
+    val firstRow = screen.firstVisibleIndex
+    val endRow = minOf(screen.rows.size, firstRow + screen.visibleRowCount)
+    for (index in firstRow until endRow) {
+        val rowTop = top + PodLayout.TITLE_BAR_HEIGHT + (index - firstRow) * PodLayout.ROW_HEIGHT
+        val rowCenter = rowTop + PodLayout.ROW_HEIGHT / 2f
+        val selected = index == screen.selectedIndex
+        val ink = if (selected) Color.White else Color.Black
+        if (selected) {
+            drawRect(
+                color = Palette.Selection,
+                topLeft = Offset(left, rowTop),
+                size = Size(width, PodLayout.ROW_HEIGHT),
+            )
+        }
+        val row = screen.rows[index]
+        drawLabel(
+            measurer = text,
+            label = row.text,
+            x = left + 8f,
+            centerY = rowCenter,
+            maxWidth = width - 28f,
+            style = TextStyle(fontSize = 12f.toSp(), color = ink),
+        )
+        if (row.hasChildren) drawChevron(left + width - 11f, rowCenter, ink)
+    }
+}
+
+private fun DrawScope.drawNowPlaying(screen: NowPlayingScreen, text: TextMeasurer) {
+    val left = PodLayout.SCREEN_LEFT
+    val top = PodLayout.SCREEN_TOP + PodLayout.TITLE_BAR_HEIGHT
+    val width = PodLayout.SCREEN_WIDTH
+    val centerX = left + width / 2f
+    val small = TextStyle(fontSize = 9f.toSp(), color = Color.Black)
+
+    drawLabel(text, "${screen.trackNumber} of ${screen.trackCount}", left + 8f, top + 10f, 80f, small)
+    val modes = listOfNotNull(
+        "Shuffle".takeIf { screen.shuffle != ShuffleMode.Off },
+        when (screen.repeat) {
+            RepeatMode.Off -> null
+            RepeatMode.One -> "Repeat 1"
+            RepeatMode.All -> "Repeat"
+        },
+    ).joinToString("  ")
+    if (modes.isNotEmpty()) drawLabel(text, modes, left + width - 45f, top + 10f, 90f, small, centered = true)
+
+    val line = TextStyle(fontSize = 11f.toSp(), color = Color.Black)
+    val heading = line.copy(fontWeight = FontWeight.Bold)
+    drawLabel(text, screen.songTitle, centerX, top + 30f, width - 16f, heading, centered = true)
+    drawLabel(text, screen.artist, centerX, top + 46f, width - 16f, line, centered = true)
+    drawLabel(text, screen.album, centerX, top + 62f, width - 16f, line, centered = true)
+
+    val barLeft = left + 12f
+    val barTop = top + 79f
+    val barWidth = width - 24f
+    val fraction = if (screen.durationMs > 0) {
+        (screen.positionMs.toFloat() / screen.durationMs).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    drawRect(Palette.Selection, Offset(barLeft, barTop), Size(barWidth * fraction, 7f))
+    drawRect(Palette.TitleBarLine, Offset(barLeft, barTop), Size(barWidth, 7f), style = Stroke(width = 1f))
+
+    val timesY = barTop + 17f
+    val remaining = (screen.durationMs - screen.positionMs).coerceAtLeast(0L)
+    drawLabel(text, formatTime(screen.positionMs), barLeft, timesY, 60f, small)
+    drawLabel(text, "-" + formatTime(remaining), barLeft + barWidth - 16f, timesY, 60f, small, centered = true)
+}
+
+private fun formatTime(milliseconds: Long): String {
+    val seconds = milliseconds / 1000
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
+
+private fun DrawScope.drawTitleBar(title: String, playback: PlaybackState, text: TextMeasurer) {
     val left = PodLayout.SCREEN_LEFT
     val top = PodLayout.SCREEN_TOP
     val height = PodLayout.TITLE_BAR_HEIGHT
@@ -225,6 +287,16 @@ private fun DrawScope.drawTitleBar(title: String, text: TextMeasurer) {
         style = TextStyle(fontSize = 12f.toSp(), fontWeight = FontWeight.Bold, color = Color.Black),
         centered = true,
     )
+
+    val ink = Palette.Selection
+    when (playback) {
+        PlaybackState.Playing -> drawTriangle(left + 10f, top + height / 2f, 4f, ink, pointingRight = true)
+        PlaybackState.Paused -> {
+            drawRect(ink, Offset(left + 6f, top + 6f), Size(2.5f, 8f))
+            drawRect(ink, Offset(left + 11f, top + 6f), Size(2.5f, 8f))
+        }
+        PlaybackState.Stopped -> Unit
+    }
 
     val batteryLeft = left + width - 26f
     val batteryTop = top + 6f
