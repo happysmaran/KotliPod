@@ -11,7 +11,7 @@ interface AudioPlayer {
     val positionMs: Long
     val durationMs: Long
 
-    // Invoked from an audio thread when a track plays to its end, not when it is stopped by the user.
+    // Called when a track plays to its end, not on stop(). The calling thread depends on the platform.
     var onTrackEnded: (() -> Unit)?
 
     // Replaces any previously loaded track; throws AudioLoadException if the file cannot be played.

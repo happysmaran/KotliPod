@@ -33,7 +33,7 @@ class MediaPlayerAudioPlayer(private val context: Context) : AudioPlayer {
     override val durationMs: Long
         @Synchronized get() = current?.duration?.toLong()?.coerceAtLeast(0L) ?: 0L
 
-    // Runs on a worker thread; prepare() blocks while the file is opened and its header parsed.
+    // Blocks while the file is opened; call off the main thread.
     override fun load(path: String) {
         val next = MediaPlayer()
         try {

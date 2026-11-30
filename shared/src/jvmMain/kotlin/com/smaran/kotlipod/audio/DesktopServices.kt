@@ -47,8 +47,7 @@ class SwingFolderPicker : FolderPicker {
         onResult(path?.let { PickedFolder(it, File(it).name.ifEmpty { it }) })
     }
 
-    // AWT's FileDialog for macOS does not work great with Java's JFileChooser well;
-    // this property is what switches it from choosing files to choosing folders.
+    // Swing's JFileChooser is not native on macOS; this property makes AWT's FileDialog choose folders.
     private fun pickWithNativeMacDialog(initialPath: String?): String? {
         System.setProperty("apple.awt.fileDialogForDirectories", "true")
         try {

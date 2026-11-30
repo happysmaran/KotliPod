@@ -1,13 +1,13 @@
 package com.smaran.kotlipod.core
 
-// Top-down merge sort comparisons in every case and stable, so songs that compare
-// equal keep the order they arrived in. One scratch buffer is shared by all the merges.
+// Returns a sorted copy. Stable, O(n log n) comparisons, O(n) extra space.
 fun <T> mergeSortedWith(items: List<T>, comparator: Comparator<in T>): List<T> {
     val result = items.toMutableList()
     mergeSort(result, items.toMutableList(), 0, result.size, comparator)
     return result
 }
 
+// Sorts [from, to) of target. Both lists must hold the same elements in that range on entry.
 private fun <T> mergeSort(
     target: MutableList<T>,
     source: MutableList<T>,
@@ -23,6 +23,7 @@ private fun <T> mergeSort(
     var left = from
     var right = middle
     for (out in from until to) {
+        // Ties go to the left run, which keeps the sort stable.
         val takeLeft = right >= to || (left < middle && comparator.compare(source[left], source[right]) <= 0)
         target[out] = if (takeLeft) source[left++] else source[right++]
     }

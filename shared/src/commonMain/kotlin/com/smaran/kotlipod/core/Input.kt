@@ -1,10 +1,9 @@
 package com.smaran.kotlipod.core
 
-// Everything uses this single input vocabulary interface, that way everyone
-// knows where is what and how they connect to each other.
+// The only vocabulary the pod accepts, whether it comes from the wheel or the keyboard.
 
-// (sealed means no children of interface)
 sealed interface Input {
+    // Positive moves down the list (clockwise).
     data class Scroll(val detents: Int) : Input
     data object Select : Input
     data object Back : Input

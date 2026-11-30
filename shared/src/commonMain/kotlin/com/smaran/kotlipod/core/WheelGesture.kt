@@ -1,7 +1,6 @@
 package com.smaran.kotlipod.core
 
-// A press on the wheel would be ambiguous until it ends: the same touch can be a button click
-// or the start of a scroll. As such, releases are used to count as a click only if nothing moved.
+// A touch may be a click or the start of a scroll, so it clicks on release only if nothing scrolled.
 class WheelGesture(private val tracker: WheelTracker = WheelTracker()) {
     private var zone = WheelZone.Outside
     private var scrolled = false

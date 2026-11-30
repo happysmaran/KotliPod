@@ -33,6 +33,7 @@ fun buildSong(fileName: String, path: String, tags: SongTags?): Song = Song(
     discNumber = parseNumberTag(tags?.discNumber),
 )
 
+// Returns 0 when the tag is missing or not a number.
 fun parseNumberTag(text: String?): Int = text?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
 
 fun isPlaylistFileName(fileName: String): Boolean =

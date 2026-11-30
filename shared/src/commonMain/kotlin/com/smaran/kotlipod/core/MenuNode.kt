@@ -1,8 +1,6 @@
 package com.smaran.kotlipod.core
 
-// MenuNode Constructuor because many children are produced on demand as most 
-// submenus (the albums/artists/playlists) have to be derived and may not be 
-// used by the user at all in a run.
+// Children are built on demand: most submenus are derived from the library and never opened.
 class MenuNode private constructor(
     val title: String,
     private val childrenProvider: (() -> List<MenuNode>)?,

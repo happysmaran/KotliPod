@@ -7,7 +7,7 @@ sealed interface Screen {
     val playback: PlaybackState
 }
 
-// i am not doing album art no just no
+// Album art is deliberately omitted.
 data class NowPlayingScreen(
     val songTitle: String,
     val artist: String,

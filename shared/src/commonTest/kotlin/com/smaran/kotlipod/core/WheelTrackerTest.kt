@@ -30,7 +30,6 @@ class WheelTrackerTest {
 
     private fun plain() = WheelTracker(acceleration = { 1.0 })
 
-    // Does turning mean correct movement?
     @Test
     fun clockwiseQuarterTurnScrollsForward() {
         assertEquals(6, sweep(plain(), 0.0, 100.0, steps = 20, msPerStep = 100))
@@ -40,7 +39,6 @@ class WheelTrackerTest {
         assertEquals(-6, sweep(plain(), 100.0, 0.0, steps = 20, msPerStep = 100))
     }
 
-    // Does crossing the circle "seam" result in continued correct movement?
     @Test
     fun crossingTheSeamClockwiseIsASmallStep() {
         assertEquals(1, sweep(plain(), 350.0, 370.0, steps = 4, msPerStep = 100))
@@ -50,7 +48,6 @@ class WheelTrackerTest {
         assertEquals(-1, sweep(plain(), 370.0, 350.0, steps = 4, msPerStep = 100))
     }
 
-    // Does changing rotation correctly change movement?
     @Test
     fun reversingMidStrokeCancelsOutRemainingRotation() {
         val tracker = plain()
@@ -60,7 +57,6 @@ class WheelTrackerTest {
         assertEquals(0, forward + back)
     }
 
-    // Do different speeds of rotation affect movement speed?
     @Test
     fun fastSweepSkipsMoreRowsThanSlowSweep() {
         val slow = sweep(WheelTracker(), 0.0, 90.0, steps = 90, msPerStep = 100)

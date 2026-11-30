@@ -77,7 +77,7 @@ class JavaSoundAudioPlayer : AudioPlayer {
     override fun close() = release()
 
     private fun onLineStopped(stopped: Clip) {
-        // A stop event can arrive after the user has already resumed, so choke it
+        // A stop event can arrive after playback has resumed or the clip was replaced.
         if (stopped !== clip || state != PlaybackState.Playing || stopped.isRunning) return
         state = PlaybackState.Stopped
         stopped.setFramePosition(0)

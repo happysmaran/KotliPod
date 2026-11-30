@@ -3,12 +3,12 @@ package com.smaran.kotlipod.core
 import com.smaran.kotlipod.core.audio.PlaybackState
 import kotlin.random.Random
 
-// The device as a whole
+// The whole device. Not thread-safe: call it only from the UI thread.
 class Pod(
     private val services: PlatformServices,
     private val random: Random = Random.Default,
 ) : MenuActions {
-    // Renderer redraws wihle something finishes in the background (a scan, a track loading).
+    // Called after any change to `screen`, including when background work finishes.
     var onChanged: () -> Unit = {}
 
     private var songs: List<Song> = emptyList()
@@ -16,15 +16,14 @@ class Pod(
     private var folder: PickedFolder? = null
     private var scanning = false
 
-    // Choosing a second folder before the first is scanned must not let the slower,
-    // older result overwrite the newer one.
+    // Discards the result of a scan that a newer folder choice has replaced.
     private var scanGeneration = 0
 
     private val queue = PlayQueue(random)
     private var showingNowPlaying = false
 
-    // Only one load runs at a time, so a slow older track can never replace a newer one in the player.
-    // The player must also be left alone meanwhile, because it may block until decoding finishes.
+    // One load at a time, so an older track cannot replace a newer one.
+    // The player is not touched during a load because it may block until decoding finishes.
     private var loading = false
     private var requestedTrack = 0
     private var playWhenLoaded = true
@@ -205,7 +204,6 @@ class Pod(
         }
     }
 
-    // Skipping while paused stays paused.
     private fun changeTrack() {
         startCurrent(play = playback() != PlaybackState.Paused)
     }

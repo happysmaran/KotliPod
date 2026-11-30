@@ -5,10 +5,8 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-// Menus scroll in whole rows, but a pointer would report continuous positions on a circle.
-// As such, the tracker converts rotation into signed detent counts.
+// Converts pointer rotation into detents. Coordinates are relative to the wheel center, y down.
 
-// Clockwise is positive and counterclockwise is negative.
 class WheelTracker(
     private val degreesPerDetent: Double = 15.0,
     private val acceleration: (degreesPerSecond: Double) -> Double = ::defaultWheelAcceleration,
@@ -23,6 +21,7 @@ class WheelTracker(
         lastAngle = if (isNearCenter(x, y)) null else angleDegrees(x, y)
     }
 
+    // Returns whole detents, clockwise positive; the remainder carries into the next move.
     fun move(x: Double, y: Double, timeMs: Long): Int {
         if (isNearCenter(x, y)) {
             return 0
@@ -50,7 +49,7 @@ class WheelTracker(
     private fun isNearCenter(x: Double, y: Double) = x * x + y * y < 1e-6
 }
 
-// Slow turns map exactly to entires, while fast sweeps skip through list entries.
+// Multiplier from 1 (up to 360°/s) rising linearly to 4 (from 1080°/s).
 fun defaultWheelAcceleration(degreesPerSecond: Double): Double = when {
     degreesPerSecond <= 360.0 -> 1.0
     degreesPerSecond >= 1080.0 -> 4.0
@@ -74,7 +73,7 @@ internal fun shortestDeltaDegrees(from: Double, to: Double): Double {
 
 enum class WheelZone { Center, Menu, PlayPause, Previous, Next, Outside }
 
-// Coordinates are relative to the wheel center and scaled
+// Coordinates are relative to the wheel center in wheel radii, y down.
 object WheelGeometry {
     const val CENTER_FRACTION = 0.36
 

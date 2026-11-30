@@ -350,8 +350,7 @@ private fun DrawScope.drawWheel(text: TextMeasurer) {
     drawRect(glyph, Offset(left - 11f, center.y - 6f), Size(2.5f, 12f))
 }
 
-// Drawn as paths because symbol glyphs such as the play triangle are not present in every system font.
-// *looks at Windows*
+// Drawn as paths because some system fonts lack symbols such as the play triangle.
 private fun DrawScope.drawTriangle(
     centerX: Float,
     centerY: Float,

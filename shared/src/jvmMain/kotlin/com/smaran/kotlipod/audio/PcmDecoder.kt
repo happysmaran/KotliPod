@@ -14,7 +14,7 @@ internal class DecodedAudio(val format: AudioFormat, val bytes: ByteArray)
 
 private class Decoder(val name: String, val decode: (File) -> DecodedAudio)
 
-// No single decoder can cover every machine, especially for mobile
+// No single decoder covers every format on every machine, so they are tried in order.
 private val decoders = listOf(
     Decoder("Java Sound", ::decodeWithJavaSound),
     Decoder("afconvert", ::decodeWithAfconvert),
@@ -79,7 +79,7 @@ private fun decodeWithAfconvert(file: File): DecodedAudio {
     }
 }
 
-// Raw PCM goes through a pipe so no intermediate file would exist.
+// Raw PCM goes through a pipe, so no intermediate file is written.
 private fun decodeWithFfmpeg(file: File): DecodedAudio {
     val ffmpeg = findExecutable("ffmpeg") ?: throw IOException("not installed")
     val process = ProcessBuilder(

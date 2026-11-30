@@ -16,7 +16,7 @@ import com.smaran.kotlipod.core.TaskRunner
 import com.smaran.kotlipod.library.DocumentTreeScanner
 import java.util.concurrent.Executors
 
-// Must be called while the activity is being created
+// Must be called during activity creation, before the activity is started.
 fun androidPlatformServices(activity: ComponentActivity): PlatformServices {
     val context = activity.applicationContext
     return PlatformServices(
@@ -46,8 +46,7 @@ class MainThreadTaskRunner : TaskRunner {
     }
 }
 
-// Android no longer lets apps read arbitrary paths (as of 2025), so user should give one folder through the
-// system picker and everything afterwards goes through the userperms grant.
+// Android restricts access to arbitrary paths, so the user grants one folder through the system picker.
 class ActivityFolderPicker(private val activity: ComponentActivity) : FolderPicker {
     private var pending: ((PickedFolder?) -> Unit)? = null
 

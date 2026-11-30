@@ -13,8 +13,6 @@ fun interface TagReader {
 
 class FolderScanner(private val tagReader: TagReader) : LibraryScanner {
     override fun scan(folderPath: String): List<Song> {
-        // macOS leaves "._name.mp3" companion files next to copied music; they carry the
-        // extension of the actual file but contain no audio. For some reason.
         return filesBelow(folderPath, ::isAudioFileName).map { toSong(it) }
     }
 

@@ -14,7 +14,6 @@ class WheelGestureTest {
         return gesture.up()
     }
     
-    // Do touches reach correct buttons?
     @Test
     fun tapsMapToButtons() {
         assertEquals(Input.Select, tap(0.0, 0.0))
@@ -24,13 +23,11 @@ class WheelGestureTest {
         assertEquals(Input.Previous, tap(-0.8, 0.0))
     }
 
-    // Do touches outside do nothing?
     @Test
     fun tapOutsideTheWheelDoesNothing() {
         assertNull(tap(1.5, 0.0))
     }
 
-    // Does scrollwheel manipulation not trigger buttons?
     @Test
     fun draggingScrollsAndSuppressesTheButtonClick() {
         val gesture = WheelGesture()
@@ -41,7 +38,6 @@ class WheelGestureTest {
         assertNull(gesture.up())
     }
 
-    // (touchscreen) Does wobble count as clicks?
     @Test
     fun smallWobbleStillCountsAsAClick() {
         val gesture = WheelGesture()
@@ -51,7 +47,6 @@ class WheelGestureTest {
         assertEquals(Input.Back, gesture.up())
     }
 
-    // Does dragging from the middle of the wheel (a button) do nothing?
     @Test
     fun dragStartingInTheCenterNeverScrolls() {
         val gesture = WheelGesture()

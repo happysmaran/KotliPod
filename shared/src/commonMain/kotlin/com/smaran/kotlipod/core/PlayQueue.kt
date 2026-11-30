@@ -21,6 +21,7 @@ class PlayQueue(private val random: Random = Random.Default) {
     val trackNumber: Int get() = position + 1
     val trackCount: Int get() = order.size
 
+    // Throws IllegalArgumentException if index is outside list.
     fun start(list: List<Song>, index: Int, mode: ShuffleMode = shuffle) {
         require(index in list.indices) { "No song at $index" }
         songs = list
