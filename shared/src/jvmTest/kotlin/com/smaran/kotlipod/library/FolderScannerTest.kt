@@ -81,4 +81,15 @@ class FolderScannerTest {
     fun aMissingFolderIsAnError() {
         assertFailsWith<IllegalArgumentException> { FolderScanner(noTags).scan("/definitely/not/here") }
     }
+
+    @Test
+    fun playlistsKeepTheirOrderAndDropEntriesThatAreNotInTheLibrary() {
+        val root = library("a.mp3", "sub/b.mp3")
+        File(root, "lists").mkdirs()
+        File(root, "lists/Mix.m3u").writeText("../sub/b.mp3\n..\\a.mp3\nmissing.mp3\n")
+        val scanner = FolderScanner(noTags)
+        val playlist = scanner.scanPlaylists(root.path, scanner.scan(root.path)).single()
+        assertEquals("Mix", playlist.name)
+        assertEquals(listOf("b", "a"), playlist.songs.map { it.title })
+    }
 }

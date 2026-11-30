@@ -10,6 +10,9 @@ class SongTags(
     val album: String?,
     val genre: String?,
     val durationSeconds: Int?,
+    // Raw tag text, which may be "3" or "3/12".
+    val trackNumber: String? = null,
+    val discNumber: String? = null,
 )
 
 // Every platform walks folders differently but must agree on which files are music, otherwise the
@@ -26,6 +29,19 @@ fun buildSong(fileName: String, path: String, tags: SongTags?): Song = Song(
     genre = tags?.genre.orElse("Unknown"),
     durationSeconds = tags?.durationSeconds ?: 0,
     path = path,
+    trackNumber = parseNumberTag(tags?.trackNumber),
+    discNumber = parseNumberTag(tags?.discNumber),
 )
+
+fun parseNumberTag(text: String?): Int = text?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
+
+fun isPlaylistFileName(fileName: String): Boolean =
+    !fileName.startsWith(".") && fileName.substringAfterLast('.', "").lowercase() in setOf("m3u", "m3u8")
+
+// The file entries of an M3U playlist; lines starting with # carry metadata, not files.
+fun parseM3u(text: String): List<String> = text.removePrefix("\uFEFF")
+    .lines()
+    .map { it.trim() }
+    .filter { it.isNotEmpty() && !it.startsWith("#") }
 
 private fun String?.orElse(default: String): String = if (isNullOrBlank()) default else this

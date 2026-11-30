@@ -20,6 +20,8 @@ class JaudiotaggerTagReader : TagReader {
             album = tag?.getFirst(FieldKey.ALBUM),
             genre = tag?.getFirst(FieldKey.GENRE),
             durationSeconds = audio.audioHeader.trackLength,
+            trackNumber = tag?.getFirst(FieldKey.TRACK),
+            discNumber = tag?.getFirst(FieldKey.DISC_NO),
         )
     }
 }

@@ -17,6 +17,10 @@ interface FolderPicker {
 interface LibraryScanner {
     // Reads every playable file below the folder; slow on large libraries, so callers run it in the background.
     fun scan(folderPath: String): List<Song>
+
+    // Playlist files below the folder, resolved against the songs scan() returned. Platforms that
+    // do not read playlists yet report none.
+    fun scanPlaylists(folderPath: String, songs: List<Song>): List<Playlist> = emptyList()
 }
 
 interface TaskRunner {

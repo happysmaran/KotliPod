@@ -12,6 +12,7 @@ class Pod(
     var onChanged: () -> Unit = {}
 
     private var songs: List<Song> = emptyList()
+    private var playlists: List<Playlist> = emptyList()
     private var folder: PickedFolder? = null
     private var scanning = false
 
@@ -31,6 +32,7 @@ class Pod(
     private val navigator = Navigator(
         MenuTree.build(
             songs = { songs },
+            playlists = { playlists },
             musicFolderLabel = { folderLabel() },
             actions = this,
             hasNowPlaying = { queue.current != null },
@@ -92,13 +94,21 @@ class Pod(
         navigator.refresh()
         onChanged()
 
-        services.taskRunner.submit({ services.libraryScanner.scan(picked.location) }) { result ->
+        val scan = {
+            val found = services.libraryScanner.scan(picked.location)
+            found to services.libraryScanner.scanPlaylists(picked.location, found)
+        }
+        services.taskRunner.submit(scan) { result ->
             if (generation != scanGeneration) return@submit
             scanning = false
             result
-                .onSuccess { songs = it }
+                .onSuccess { (found, lists) ->
+                    songs = found
+                    playlists = lists
+                }
                 .onFailure {
                     songs = emptyList()
+                    playlists = emptyList()
                     services.report("Could not read ${picked.name}: ${it.message}")
                 }
             navigator.refresh()

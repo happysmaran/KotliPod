@@ -14,7 +14,7 @@ wheel for Menu. Keyboard: arrow up/down scroll, Enter selects, Escape or Backspa
 
 ## Music library and playback
 
-The library starts empty. Choose **Settings → Select Music Folder** (first row) to pick a folder; it is scanned recursively for `.mp3`, `.m4a`, `.wav` and `.aif/.aiff` files, and the songs appear under **Music**. Selecting a song plays it from that list and opens **Now Playing**; Play/Pause (Space) toggles playback, Next and Previous (right and left arrows) change tracks, and Previous restarts a song that is more than three seconds in. **Shuffle** (Off, Songs, Albums) and **Repeat** (Off, One, All) are under **Settings**.
+The library starts empty. Choose **Settings → Select Music Folder** (first row) to pick a folder; it is scanned recursively for `.mp3`, `.m4a`, `.wav` and `.aif/.aiff` files, and the songs appear under **Music**. On desktop, `.m3u` and `.m3u8` files in the folder appear under **Music → Playlists**. Selecting a song plays it from that list and opens **Now Playing**; Play/Pause (Space) toggles playback, Next and Previous (right and left arrows) change tracks, and Previous restarts a song that is more than three seconds in. **Shuffle** (Off, Songs, Albums) and **Repeat** (Off, One, All) are under **Settings**.
 
 Music files are only ever read. Decoding happens in memory, using the first decoder that works: Java Sound (with the MP3/AAC plugins), macOS `afconvert` (writes to a temporary directory that is deleted afterwards), then `ffmpeg` (streams raw PCM over a pipe).
 

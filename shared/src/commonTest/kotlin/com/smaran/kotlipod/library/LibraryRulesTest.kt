@@ -36,4 +36,18 @@ class LibraryRulesTest {
         assertEquals("Jazz", song.genre)
         assertEquals(90, song.durationSeconds)
     }
+
+    @Test
+    fun readsTrackNumbersWithOrWithoutATotal() {
+        assertEquals(3, parseNumberTag("3"))
+        assertEquals(3, parseNumberTag("3/12"))
+        assertEquals(0, parseNumberTag(""))
+        assertEquals(0, parseNumberTag(null))
+    }
+
+    @Test
+    fun playlistParsingSkipsCommentsAndBlankLines() {
+        val text = "\uFEFF#EXTM3U\r\n#EXTINF:1,x\r\na.mp3\r\n\r\n sub/b.mp3 \r\n"
+        assertEquals(listOf("a.mp3", "sub/b.mp3"), parseM3u(text))
+    }
 }

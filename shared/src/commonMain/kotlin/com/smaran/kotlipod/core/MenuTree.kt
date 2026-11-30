@@ -32,9 +32,10 @@ object MenuTree {
         hasNowPlaying: () -> Boolean = { false },
         shuffleMode: () -> ShuffleMode = { ShuffleMode.Off },
         repeatMode: () -> RepeatMode = { RepeatMode.Off },
+        playlists: () -> List<Playlist> = { emptyList() },
     ): MenuNode = MenuNode.branch("iPod") {
         listOfNotNull(
-            MenuNode.branch("Music") { musicMenu(songs, actions) },
+            MenuNode.branch("Music") { musicMenu(songs, playlists, actions) },
             MenuNode.leaf("Photos"),
             MenuNode.branch("Extras") { extrasMenu() },
             MenuNode.branch("Settings") { settingsMenu(musicFolderLabel, shuffleMode, repeatMode, actions) },
@@ -44,11 +45,15 @@ object MenuTree {
         )
     }
 
-    private fun musicMenu(songs: () -> List<Song>, actions: MenuActions) = listOf(
-        MenuNode.leaf("Playlists"),
+    private fun musicMenu(
+        songs: () -> List<Song>,
+        playlists: () -> List<Playlist>,
+        actions: MenuActions,
+    ) = listOf(
+        MenuNode.branch("Playlists") { playlistNodes(playlists(), actions) },
         MenuNode.branch("Artists") { artistNodes(songs(), actions) },
         MenuNode.branch("Albums") { albumNodes(songs(), actions) },
-        MenuNode.branch("Songs") { songNodes(songs().sortedBy { it.title }, actions) },
+        MenuNode.branch("Songs") { songNodes(mergeSortedWith(songs(), TitleOrder), actions) },
         MenuNode.branch("Genres") { genreNodes(songs(), actions) },
     )
 
@@ -81,23 +86,42 @@ object MenuTree {
     private fun songNodes(songs: List<Song>, actions: MenuActions) =
         songs.mapIndexed { index, song -> MenuNode.action(song.title) { actions.play(songs, index) } }
 
+    private fun playlistNodes(playlists: List<Playlist>, actions: MenuActions) =
+        mergeSortedWith(playlists, compareBy(NameOrder) { it.name }).map { playlist ->
+            MenuNode.branch(playlist.name) { songNodes(playlist.songs, actions) }
+        }
+
+    // Grouping is by hash map; only the group names and each group's songs then need sorting.
+    private fun <K> sortedGroups(
+        songs: List<Song>,
+        order: Comparator<K>,
+        key: (Song) -> K,
+    ): List<Pair<K, List<Song>>> =
+        mergeSortedWith(songs.groupBy(key).toList(), Comparator { a, b -> order.compare(a.first, b.first) })
+
     private fun artistNodes(songs: List<Song>, actions: MenuActions) =
-        songs.groupBy { it.artist }.entries.sortedBy { it.key }.map { (artist, own) ->
+        sortedGroups(songs, NameOrder) { it.artist }.map { (artist, own) ->
             MenuNode.branch(artist) {
-                own.groupBy { it.album }.entries.sortedBy { it.key }.map { (album, tracks) ->
-                    MenuNode.branch(album) { songNodes(tracks, actions) }
+                sortedGroups(own, NameOrder) { it.album }.map { (album, tracks) ->
+                    albumNode(album, tracks, actions)
                 }
             }
         }
 
-    // Keyed by artist and album because different artists can share an album title.
-    private fun albumNodes(songs: List<Song>, actions: MenuActions) =
-        songs.groupBy { it.artist to it.album }.entries.sortedBy { it.key.second }.map { (key, tracks) ->
-            MenuNode.branch(key.second) { songNodes(tracks, actions) }
+    // Keyed by album and artist because different artists can share an album title.
+    private fun albumNodes(songs: List<Song>, actions: MenuActions): List<MenuNode> {
+        val order = Comparator<Pair<String, String>> { a, b -> NameOrder.compare(a.first, b.first) }
+            .thenComparator { a, b -> NameOrder.compare(a.second, b.second) }
+        return sortedGroups(songs, order) { it.album to it.artist }.map { (key, tracks) ->
+            albumNode(key.first, tracks, actions)
         }
+    }
+
+    private fun albumNode(album: String, tracks: List<Song>, actions: MenuActions) =
+        MenuNode.branch(album) { songNodes(mergeSortedWith(tracks, AlbumTrackOrder), actions) }
 
     private fun genreNodes(songs: List<Song>, actions: MenuActions) =
-        songs.groupBy { it.genre }.entries.sortedBy { it.key }.map { (genre, tracks) ->
-            MenuNode.branch(genre) { songNodes(tracks.sortedBy { it.title }, actions) }
+        sortedGroups(songs, NameOrder) { it.genre }.map { (genre, tracks) ->
+            MenuNode.branch(genre) { songNodes(mergeSortedWith(tracks, TitleOrder), actions) }
         }
 }
