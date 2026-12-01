@@ -13,6 +13,8 @@ class Pod(
 
     private var songs: List<Song> = emptyList()
     private var playlists: List<Playlist> = emptyList()
+    private var notes: List<Note> = emptyList()
+    private var photos: List<Photo> = emptyList()
     private var folder: PickedFolder? = null
     private var scanning = false
 
@@ -21,6 +23,11 @@ class Pod(
 
     private val queue = PlayQueue(random)
     private var showingNowPlaying = false
+    private var page: Page? = null
+    private val stopwatch = Stopwatch(services.clock)
+
+    // A null value records a photo that failed to load or is loading.
+    private val thumbnails = mutableMapOf<Photo, PixelImage?>()
 
     // One load at a time, so an older track cannot replace a newer one.
     // The player is not touched during a load because it may block until decoding finishes.
@@ -32,6 +39,7 @@ class Pod(
         MenuTree.build(
             songs = { songs },
             playlists = { playlists },
+            notes = { notes },
             musicFolderLabel = { folderLabel() },
             actions = this,
             hasNowPlaying = { queue.current != null },
@@ -47,6 +55,7 @@ class Pod(
 
     val screen: Screen
         get() {
+            page?.let { return it.screen(playback()) }
             val song = queue.current
             if (!showingNowPlaying || song == null) return navigator.screen.copy(playback = playback())
             val player = services.audioPlayer
@@ -69,15 +78,75 @@ class Pod(
             Input.PlayPause -> togglePlayback()
             Input.Next -> skipForward()
             Input.Previous -> skipBack()
-            Input.Back -> if (showingNowPlaying) {
-                showingNowPlaying = false
-                navigator.refresh()
-            } else {
-                navigator.handle(input)
-            }
-            Input.Select, is Input.Scroll -> if (!showingNowPlaying) navigator.handle(input)
+            Input.Back, Input.Select, is Input.Scroll -> navigate(input)
         }
         onChanged()
+    }
+
+    private fun navigate(input: Input) {
+        val open = page
+        when {
+            open != null -> when (input) {
+                Input.Back -> if (!open.back()) page = null
+                Input.Select -> open.select()
+                is Input.Scroll -> open.scroll(input.detents)
+                else -> Unit
+            }
+            !showingNowPlaying -> navigator.handle(input)
+            input == Input.Back -> {
+                showingNowPlaying = false
+                navigator.refresh()
+            }
+        }
+    }
+
+    override fun openClock() {
+        page = ClockPage(services.clock)
+    }
+
+    override fun openStopwatch() {
+        page = StopwatchPage(stopwatch)
+    }
+
+    override fun openCalendar() {
+        page = CalendarPage(services.clock)
+    }
+
+    override fun openNote(note: Note) {
+        page = NotePage(note)
+    }
+
+    override fun openPhotos() {
+        page = PhotosPage(photos, { thumbnails[it] }, ::loadFullPhoto)
+        loadThumbnails(photos)
+    }
+
+    // One at a time, so that only one full-size image is in memory.
+    private fun loadThumbnails(remaining: List<Photo>) {
+        val index = remaining.indexOfFirst { it !in thumbnails }
+        if (index < 0) return
+        val photo = remaining[index]
+        val generation = scanGeneration
+        thumbnails[photo] = null
+        val work = {
+            services.libraryScanner.loadImage(photo.path)?.let { boxDownscale(it, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT) }
+        }
+        services.taskRunner.submit(work) { result ->
+            if (generation != scanGeneration) return@submit
+            thumbnails[photo] = result.getOrNull()
+            onChanged()
+            loadThumbnails(remaining.subList(index + 1, remaining.size))
+        }
+    }
+
+    private fun loadFullPhoto(photo: Photo, onLoaded: (PixelImage?) -> Unit) {
+        val work = {
+            services.libraryScanner.loadImage(photo.path)?.let { boxDownscale(it, PHOTO_WIDTH, PHOTO_HEIGHT) }
+        }
+        services.taskRunner.submit(work) { result ->
+            onLoaded(result.getOrNull())
+            onChanged()
+        }
     }
 
     override fun chooseMusicFolder() {
@@ -93,26 +162,44 @@ class Pod(
         navigator.refresh()
         onChanged()
 
-        val scan = {
-            val found = services.libraryScanner.scan(picked.location)
-            found to services.libraryScanner.scanPlaylists(picked.location, found)
-        }
-        services.taskRunner.submit(scan) { result ->
+        services.taskRunner.submit({ readFolder(picked.location) }) { result ->
             if (generation != scanGeneration) return@submit
             scanning = false
             result
-                .onSuccess { (found, lists) ->
-                    songs = found
-                    playlists = lists
-                }
+                .onSuccess { show(it) }
                 .onFailure {
-                    songs = emptyList()
-                    playlists = emptyList()
+                    show(FolderContents())
                     services.report("Could not read ${picked.name}: ${it.message}")
                 }
             navigator.refresh()
             onChanged()
         }
+    }
+
+    private class FolderContents(
+        val songs: List<Song> = emptyList(),
+        val playlists: List<Playlist> = emptyList(),
+        val notes: List<Note> = emptyList(),
+        val photos: List<Photo> = emptyList(),
+    )
+
+    private fun readFolder(location: String): FolderContents {
+        val scanner = services.libraryScanner
+        val found = scanner.scan(location)
+        return FolderContents(
+            songs = found,
+            playlists = scanner.scanPlaylists(location, found),
+            notes = scanner.scanNotes(location),
+            photos = scanner.scanPhotos(location),
+        )
+    }
+
+    private fun show(contents: FolderContents) {
+        songs = contents.songs
+        playlists = contents.playlists
+        notes = contents.notes
+        photos = contents.photos
+        thumbnails.clear()
     }
 
     override fun play(songs: List<Song>, index: Int) {
@@ -241,5 +328,9 @@ class Pod(
 
     private companion object {
         const val RESTART_THRESHOLD_MS = 3000L
+        const val THUMBNAIL_WIDTH = 38
+        const val THUMBNAIL_HEIGHT = 30
+        const val PHOTO_WIDTH = 176
+        const val PHOTO_HEIGHT = 112
     }
 }

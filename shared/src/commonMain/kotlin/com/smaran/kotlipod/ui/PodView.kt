@@ -46,6 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import com.smaran.kotlipod.core.Input
 import com.smaran.kotlipod.core.ListScreen
+import com.smaran.kotlipod.core.StopwatchScreen
+import com.smaran.kotlipod.core.PhotoScreen
+import com.smaran.kotlipod.core.PhotoGridScreen
+import com.smaran.kotlipod.core.NoteScreen
+import com.smaran.kotlipod.core.ClockScreen
+import com.smaran.kotlipod.core.CalendarScreen
 import com.smaran.kotlipod.core.NowPlayingScreen
 import com.smaran.kotlipod.core.RepeatMode
 import com.smaran.kotlipod.core.Screen
@@ -63,6 +69,7 @@ fun PodView(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val gesture = remember { WheelGesture() }
+    val bitmaps = remember { BitmapCache() }
     val currentOnInput by rememberUpdatedState(onInput)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -115,7 +122,7 @@ fun PodView(
                 },
         ) {
             scale(pxPerUnit, pivot = Offset.Zero) {
-                drawPod(screen, textMeasurer)
+                drawPod(screen, textMeasurer, bitmaps)
             }
         }
     }
@@ -136,7 +143,7 @@ private fun keyToInput(event: KeyEvent): Input? {
     }
 }
 
-private fun DrawScope.drawPod(screen: Screen, text: TextMeasurer) {
+private fun DrawScope.drawPod(screen: Screen, text: TextMeasurer, bitmaps: BitmapCache) {
     drawRoundRect(
         color = Palette.Body,
         size = Size(PodLayout.BODY_WIDTH, PodLayout.BODY_HEIGHT),
@@ -154,11 +161,11 @@ private fun DrawScope.drawPod(screen: Screen, text: TextMeasurer) {
         size = Size(PodLayout.SCREEN_WIDTH + 10f, PodLayout.SCREEN_HEIGHT + 10f),
         cornerRadius = CornerRadius(5f),
     )
-    drawScreen(screen, text)
+    drawScreen(screen, text, bitmaps)
     drawWheel(text)
 }
 
-private fun DrawScope.drawScreen(screen: Screen, text: TextMeasurer) {
+private fun DrawScope.drawScreen(screen: Screen, text: TextMeasurer, bitmaps: BitmapCache) {
     val left = PodLayout.SCREEN_LEFT
     val top = PodLayout.SCREEN_TOP
     val width = PodLayout.SCREEN_WIDTH
@@ -173,6 +180,12 @@ private fun DrawScope.drawScreen(screen: Screen, text: TextMeasurer) {
         when (screen) {
             is ListScreen -> drawList(screen, text)
             is NowPlayingScreen -> drawNowPlaying(screen, text)
+            is ClockScreen -> drawClock(screen, text)
+            is StopwatchScreen -> drawStopwatch(screen, text)
+            is CalendarScreen -> drawCalendar(screen, text)
+            is NoteScreen -> drawNote(screen, text)
+            is PhotoGridScreen -> drawPhotoGrid(screen, text, bitmaps)
+            is PhotoScreen -> drawPhoto(screen, text, bitmaps)
         }
 
         drawTitleBar(screen.title, screen.playback, text)
@@ -377,7 +390,7 @@ private fun DrawScope.drawChevron(x: Float, centerY: Float, color: Color) {
     drawPath(path, color, style = Stroke(width = 1.8f))
 }
 
-private fun DrawScope.drawLabel(
+internal fun DrawScope.drawLabel(
     measurer: TextMeasurer,
     label: String,
     x: Float,

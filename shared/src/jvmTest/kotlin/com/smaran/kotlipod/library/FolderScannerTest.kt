@@ -92,4 +92,12 @@ class FolderScannerTest {
         assertEquals("Mix", playlist.name)
         assertEquals(listOf("b", "a"), playlist.songs.map { it.title })
     }
+
+    @Test
+    fun notesAndPhotosComeOnlyFromTheirSubfolders() {
+        val root = library("readme.txt", "cover.jpg", "notes/Todo.txt", "Photos/trip/a.png", "Photos/x.txt")
+        val scanner = FolderScanner(noTags)
+        assertEquals(listOf("Todo"), scanner.scanNotes(root.path).map { it.name })
+        assertEquals(listOf("a"), scanner.scanPhotos(root.path).map { it.name })
+    }
 }

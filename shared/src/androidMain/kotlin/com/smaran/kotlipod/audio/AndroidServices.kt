@@ -24,6 +24,7 @@ fun androidPlatformServices(activity: ComponentActivity): PlatformServices {
         libraryScanner = DocumentTreeScanner(context),
         audioPlayer = MediaPlayerAudioPlayer(context),
         taskRunner = MainThreadTaskRunner(),
+        clock = AndroidClock(),
         report = { message ->
             Log.w("KotliPod", message)
             Handler(Looper.getMainLooper()).post { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }

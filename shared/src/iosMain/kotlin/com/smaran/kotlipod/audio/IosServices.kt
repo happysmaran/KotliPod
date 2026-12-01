@@ -23,6 +23,7 @@ fun iosPlatformServices() = PlatformServices(
     libraryScanner = IosLibraryScanner(),
     audioPlayer = AvAudioPlayerBackend(),
     taskRunner = DispatchTaskRunner(),
+    clock = IosClock(),
 )
 
 // Pod's state is only safe to touch on the main queue, while scanning and decoding must stay off it.

@@ -19,6 +19,7 @@ fun jvmPlatformServices() = PlatformServices(
     audioPlayer = JavaSoundAudioPlayer(),
     taskRunner = ThreadTaskRunner(),
     report = { message -> System.err.println(message) },
+    clock = JvmClock(),
 )
 
 // Work runs on daemon threads so a long scan never keeps the app alive after its window closes,

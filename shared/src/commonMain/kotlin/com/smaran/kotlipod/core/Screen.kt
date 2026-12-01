@@ -22,3 +22,51 @@ data class NowPlayingScreen(
 ) : Screen {
     override val title: String get() = "Now Playing"
 }
+
+data class ClockScreen(val time: DateTime, override val playback: PlaybackState) : Screen {
+    override val title: String get() = "Clock"
+}
+
+data class StopwatchScreen(
+    val elapsedMs: Long,
+    val running: Boolean,
+    val buttons: List<String>,
+    val selectedButton: Int,
+    override val playback: PlaybackState,
+) : Screen {
+    override val title: String get() = "Stopwatch"
+}
+
+data class CalendarScreen(
+    override val title: String,
+    // 0 = Sunday.
+    val firstWeekday: Int,
+    val dayCount: Int,
+    val selectedDay: Int,
+    // null when another month is shown.
+    val today: Int?,
+    override val playback: PlaybackState,
+) : Screen
+
+data class NoteScreen(
+    override val title: String,
+    val lines: List<String>,
+    override val playback: PlaybackState,
+) : Screen
+
+// One page of thumbnails; null is a photo that is still loading or cannot be read.
+data class PhotoGridScreen(
+    val thumbnails: List<PixelImage?>,
+    val selected: Int,
+    val position: Int,
+    val count: Int,
+    override val playback: PlaybackState,
+) : Screen {
+    override val title: String get() = "Photos"
+}
+
+data class PhotoScreen(
+    override val title: String,
+    val image: PixelImage?,
+    override val playback: PlaybackState,
+) : Screen

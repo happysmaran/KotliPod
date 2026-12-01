@@ -7,9 +7,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import com.smaran.kotlipod.core.ClockScreen
 import com.smaran.kotlipod.core.NowPlayingScreen
 import com.smaran.kotlipod.core.PlatformServices
 import com.smaran.kotlipod.core.Pod
+import com.smaran.kotlipod.core.Screen
+import com.smaran.kotlipod.core.StopwatchScreen
 import com.smaran.kotlipod.ui.PodView
 import kotlinx.coroutines.delay
 
@@ -20,14 +23,20 @@ fun App(services: PlatformServices = PlatformServices.Unavailable) {
     var screen by remember(pod) { mutableStateOf(pod.screen) }
     remember(pod) { pod.onChanged = { screen = pod.screen } }
 
-    // Playback position advances without any input, so Now Playing has to be polled.
-    val showsProgress = screen is NowPlayingScreen
-    LaunchedEffect(pod, showsProgress) {
-        while (showsProgress) {
-            delay(250)
+    // Time-driven screens change without any input, so they are polled.
+    val interval = refreshIntervalMs(screen)
+    LaunchedEffect(pod, interval) {
+        while (interval != null) {
+            delay(interval)
             screen = pod.screen
         }
     }
 
     PodView(screen = screen, onInput = { input -> pod.handle(input) })
+}
+
+private fun refreshIntervalMs(screen: Screen): Long? = when {
+    screen is StopwatchScreen && screen.running -> 50L
+    screen is NowPlayingScreen || screen is ClockScreen -> 250L
+    else -> null
 }

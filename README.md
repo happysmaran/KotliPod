@@ -22,6 +22,10 @@ Music files are only ever read. Decoding happens in memory, using the first deco
 
 Android plays through `MediaPlayer` and reads the folder granted by the system folder picker (a document-tree URI). iOS plays through `AVAudioPlayer`, reads the folder returned by the document picker, and reads tags with AVFoundation, which has no genre. Both read the music in place and never write to it. Run them with the `androidApp` run configuration and by opening `iosApp/iosApp.xcodeproj` in Xcode. Playback stops when the app is closed or sent to the background; there is no background-audio service yet.
 
+## Extras and Photos
+
+**Clock**, **Stopwatch** and **Calendar** are under **Extras**. On desktop, `.txt` files in a `Notes` subfolder of the music folder appear under **Extras → Notes**, and images in a `Photos` subfolder appear under **Photos**.
+
 ## Test
 
 ```

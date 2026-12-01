@@ -20,6 +20,13 @@ interface LibraryScanner {
 
     // Playlists below the folder, resolved against `songs`. Empty where playlists are unsupported.
     fun scanPlaylists(folderPath: String, songs: List<Song>): List<Playlist> = emptyList()
+
+    // Text files and images in the folder's "Notes" and "Photos" subfolders.
+    fun scanNotes(folderPath: String): List<Note> = emptyList()
+    fun scanPhotos(folderPath: String): List<Photo> = emptyList()
+
+    // null if the image cannot be decoded. Slow; call off the UI thread.
+    fun loadImage(path: String): PixelImage? = null
 }
 
 interface TaskRunner {
@@ -32,6 +39,7 @@ class PlatformServices(
     val audioPlayer: AudioPlayer,
     val taskRunner: TaskRunner,
     val report: (String) -> Unit = { println(it) },
+    val clock: DeviceClock = DeviceClock.Unavailable,
 ) {
     companion object {
         val Unavailable = PlatformServices(

@@ -7,6 +7,11 @@ interface MenuActions {
     fun showNowPlaying()
     fun cycleShuffle()
     fun cycleRepeat()
+    fun openClock()
+    fun openStopwatch()
+    fun openCalendar()
+    fun openNote(note: Note)
+    fun openPhotos()
 
     companion object {
         val None: MenuActions = object : MenuActions {
@@ -16,6 +21,11 @@ interface MenuActions {
             override fun showNowPlaying() = Unit
             override fun cycleShuffle() = Unit
             override fun cycleRepeat() = Unit
+            override fun openClock() = Unit
+            override fun openStopwatch() = Unit
+            override fun openCalendar() = Unit
+            override fun openNote(note: Note) = Unit
+            override fun openPhotos() = Unit
         }
     }
 }
@@ -33,11 +43,12 @@ object MenuTree {
         shuffleMode: () -> ShuffleMode = { ShuffleMode.Off },
         repeatMode: () -> RepeatMode = { RepeatMode.Off },
         playlists: () -> List<Playlist> = { emptyList() },
+        notes: () -> List<Note> = { emptyList() },
     ): MenuNode = MenuNode.branch("iPod") {
         listOfNotNull(
             MenuNode.branch("Music") { musicMenu(songs, playlists, actions) },
-            MenuNode.leaf("Photos"),
-            MenuNode.branch("Extras") { extrasMenu() },
+            MenuNode.action("Photos") { actions.openPhotos() },
+            MenuNode.branch("Extras") { extrasMenu(notes, actions) },
             MenuNode.branch("Settings") { settingsMenu(musicFolderLabel, shuffleMode, repeatMode, actions) },
             MenuNode.action("Shuffle Songs") { actions.shuffleAll() },
             MenuNode.leaf("Backlight"),
@@ -57,15 +68,17 @@ object MenuTree {
         MenuNode.branch("Genres") { genreNodes(songs(), actions) },
     )
 
-    private fun extrasMenu() = listOf(
-        MenuNode.leaf("Clock"),
+    private fun extrasMenu(notes: () -> List<Note>, actions: MenuActions) = listOf(
+        MenuNode.action("Clock") { actions.openClock() },
         MenuNode.leaf("Contacts"),
-        MenuNode.leaf("Calendar"),
-        MenuNode.leaf("Notes"),
+        MenuNode.action("Calendar") { actions.openCalendar() },
+        MenuNode.branch("Notes") {
+            notes().map { note -> MenuNode.action(note.name) { actions.openNote(note) } }
+        },
         MenuNode.branch("Games") {
             listOf("Brick", "Music Quiz", "Parachute", "Solitaire").map { MenuNode.leaf(it) }
         },
-        MenuNode.leaf("Stopwatch"),
+        MenuNode.action("Stopwatch") { actions.openStopwatch() },
         MenuNode.leaf("Screen Lock"),
     )
 

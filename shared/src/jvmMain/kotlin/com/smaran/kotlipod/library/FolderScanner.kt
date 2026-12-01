@@ -1,9 +1,13 @@
 package com.smaran.kotlipod.library
 
 import com.smaran.kotlipod.core.LibraryScanner
+import com.smaran.kotlipod.core.Note
+import com.smaran.kotlipod.core.Photo
+import com.smaran.kotlipod.core.PixelImage
 import com.smaran.kotlipod.core.Playlist
 import com.smaran.kotlipod.core.Song
 import java.io.File
+import javax.imageio.ImageIO
 
 // Tag parsing is the only part of scanning that needs a third-party library, so it sits behind
 // this interface and the folder-walking rules can be tested without audio files.
@@ -32,6 +36,30 @@ class FolderScanner(private val tagReader: TagReader) : LibraryScanner {
         }
     }
 
+    override fun scanNotes(folderPath: String): List<Note> =
+        filesIn(folderPath, "Notes", setOf("txt")).mapNotNull { file ->
+            // Keeps a stray log file out of memory.
+            if (file.length() > MAX_NOTE_BYTES) return@mapNotNull null
+            runCatching { Note(file.nameWithoutExtension, file.readText()) }.getOrNull()
+        }
+
+    override fun scanPhotos(folderPath: String): List<Photo> =
+        filesIn(folderPath, "Photos", setOf("jpg", "jpeg", "png", "bmp", "gif"))
+            .map { Photo(it.nameWithoutExtension, it.absolutePath) }
+
+    override fun loadImage(path: String): PixelImage? {
+        val image = ImageIO.read(File(path)) ?: return null
+        val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
+        return PixelImage(image.width, image.height, pixels)
+    }
+
+    private fun filesIn(folderPath: String, subfolder: String, extensions: Set<String>): List<File> {
+        val directory = File(folderPath).listFiles().orEmpty()
+            .firstOrNull { it.isDirectory && it.name.equals(subfolder, ignoreCase = true) }
+            ?: return emptyList()
+        return filesBelow(directory.path) { !it.startsWith(".") && it.substringAfterLast('.', "").lowercase() in extensions }
+    }
+
     private fun filesBelow(folderPath: String, accepts: (String) -> Boolean): List<File> {
         val root = File(folderPath)
         require(root.isDirectory) { "Not a folder: $folderPath" }
@@ -49,5 +77,9 @@ class FolderScanner(private val tagReader: TagReader) : LibraryScanner {
             null
         }
         return buildSong(file.name, file.absolutePath, tags)
+    }
+
+    private companion object {
+        const val MAX_NOTE_BYTES = 64 * 1024L
     }
 }
