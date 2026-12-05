@@ -51,8 +51,24 @@ data class CalendarScreen(
 data class NoteScreen(
     override val title: String,
     val lines: List<String>,
+    // The whole text, to seed the text field while editing.
+    val text: String,
+    val editing: Boolean,
     override val playback: PlaybackState,
 ) : Screen
+
+data class BrickScreen(
+    val bricks: List<List<Boolean>>,
+    val paddleX: Float,
+    val ballX: Float,
+    val ballY: Float,
+    val score: Int,
+    val lives: Int,
+    val state: BrickState,
+    override val playback: PlaybackState,
+) : Screen {
+    override val title: String get() = "Brick"
+}
 
 // One page of thumbnails; null is a photo that is still loading or cannot be read.
 data class PhotoGridScreen(

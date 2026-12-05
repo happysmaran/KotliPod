@@ -100,4 +100,22 @@ class FolderScannerTest {
         assertEquals(listOf("Todo"), scanner.scanNotes(root.path).map { it.name })
         assertEquals(listOf("a"), scanner.scanPhotos(root.path).map { it.name })
     }
+
+    @Test
+    fun scanningNotesNeverModifiesTheFolder() {
+        val root = library("Notes/Todo.txt")
+        fun snap() = root.walkTopDown().map { "${it.path}|${it.length()}|${it.lastModified()}" }.toList()
+        val before = snap()
+        FolderScanner(noTags).scanNotes(root.path)
+        assertEquals(before, snap())
+    }
+
+    @Test
+    fun contactsComeFromVcfFilesInTheContactsFolder() {
+        val root = library("outside.vcf")
+        File(root, "outside.vcf").writeText("BEGIN:VCARD\nFN:Nope\nEND:VCARD")
+        File(root, "Contacts").mkdirs()
+        File(root, "Contacts/book.vcf").writeText("BEGIN:VCARD\nFN:Yes\nTEL:1\nEND:VCARD")
+        assertEquals(listOf("Yes"), FolderScanner(noTags).scanContacts(root.path).map { it.name })
+    }
 }

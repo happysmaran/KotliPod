@@ -11,6 +11,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+import com.smaran.kotlipod.core.MAX_NOTE_CHARS
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -51,6 +61,7 @@ import com.smaran.kotlipod.core.PhotoScreen
 import com.smaran.kotlipod.core.PhotoGridScreen
 import com.smaran.kotlipod.core.NoteScreen
 import com.smaran.kotlipod.core.ClockScreen
+import com.smaran.kotlipod.core.BrickScreen
 import com.smaran.kotlipod.core.CalendarScreen
 import com.smaran.kotlipod.core.NowPlayingScreen
 import com.smaran.kotlipod.core.RepeatMode
@@ -94,6 +105,14 @@ fun PodView(
         val width = with(density) { (PodLayout.BODY_WIDTH * pxPerUnit).toDp() }
         val height = with(density) { (PodLayout.BODY_HEIGHT * pxPerUnit).toDp() }
 
+        if (screen is NoteScreen && screen.editing) {
+            NoteTextField(
+                initial = screen.text,
+                onText = { currentOnInput(Input.Replace(it)) },
+                restoreFocus = { focusRequester.requestFocus() },
+            )
+        }
+
         Canvas(
             modifier = Modifier
                 .size(width, height)
@@ -126,6 +145,33 @@ fun PodView(
             }
         }
     }
+}
+
+// Invisible: the note is drawn on the pod's screen, and the field only receives typing. On phones,
+// focusing it raises the system keyboard.
+@Composable
+private fun NoteTextField(initial: String, onText: (String) -> Unit, restoreFocus: () -> Unit) {
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focus.requestFocus()
+        keyboard?.show()
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            keyboard?.hide()
+            restoreFocus()
+        }
+    }
+    BasicTextField(
+        value = value,
+        onValueChange = { changed ->
+            value = changed.copy(text = changed.text.take(MAX_NOTE_CHARS))
+            onText(value.text)
+        },
+        modifier = Modifier.size(1.dp).alpha(0f).focusRequester(focus),
+    )
 }
 
 // Keyboard shortcuts let the interface be exercised without a mouse while tuning the wheel.
@@ -186,6 +232,7 @@ private fun DrawScope.drawScreen(screen: Screen, text: TextMeasurer, bitmaps: Bi
             is NoteScreen -> drawNote(screen, text)
             is PhotoGridScreen -> drawPhotoGrid(screen, text, bitmaps)
             is PhotoScreen -> drawPhoto(screen, text, bitmaps)
+            is BrickScreen -> drawBrick(screen, text)
         }
 
         drawTitleBar(screen.title, screen.playback, text)

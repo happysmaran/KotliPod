@@ -26,6 +26,10 @@ Android plays through `MediaPlayer` and reads the folder granted by the system f
 
 **Clock**, **Stopwatch** and **Calendar** are under **Extras**. On desktop, `.txt` files in a `Notes` subfolder of the music folder appear under **Extras → Notes**, and images in a `Photos` subfolder appear under **Photos**.
 
+**Brick** is under **Extras → Games**: the wheel (or the left and right arrows) moves the paddle and the center button launches and pauses. `.vcf` files in a `Contacts` subfolder appear under **Extras → Contacts**.
+
+Notes can be edited: open one and press the center button, then type. On desktop use the keyboard; on phones the system keyboard appears. Press Menu to finish. Edits are kept in memory only: nothing is written to your folder, and they are lost when the app closes or another folder is chosen. **New Note** starts an empty note, which is kept only if it has text.
+
 ## Test
 
 ```

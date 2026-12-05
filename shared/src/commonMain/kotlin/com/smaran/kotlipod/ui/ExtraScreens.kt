@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import com.smaran.kotlipod.core.BrickScreen
+import com.smaran.kotlipod.core.BrickGame
+import com.smaran.kotlipod.core.BrickState
 import com.smaran.kotlipod.core.CalendarScreen
 import com.smaran.kotlipod.core.ClockScreen
 import com.smaran.kotlipod.core.NoteScreen
@@ -78,6 +81,9 @@ internal fun DrawScope.drawCalendar(screen: CalendarScreen, text: TextMeasurer) 
 }
 
 internal fun DrawScope.drawNote(screen: NoteScreen, text: TextMeasurer) {
+    if (screen.lines.isEmpty() && !screen.editing) {
+        drawLabel(text, "Empty", CENTER_X, TOP + 50f, WIDTH, style(10f), centered = true)
+    }
     screen.lines.forEachIndexed { index, line ->
         drawLabel(text, line, LEFT + 5f, TOP + 9f + index * 13.5f, WIDTH - 8f, style(10f))
     }
@@ -144,4 +150,33 @@ internal class BitmapCache {
     private companion object {
         const val CAPACITY = 64
     }
+}
+
+private val BRICK_COLORS = listOf(Color(0xFFE53935), Color(0xFFFB8C00), Color(0xFFFDD835), Color(0xFF43A047))
+
+internal fun DrawScope.drawBrick(screen: BrickScreen, text: TextMeasurer) {
+    val left = LEFT + 8f
+    val top = TOP + 2f
+    drawRect(Color.Black, Offset(left, top), Size(BrickGame.FIELD_WIDTH, BrickGame.FIELD_HEIGHT))
+
+    screen.bricks.forEachIndexed { row, columns ->
+        columns.forEachIndexed { column, alive ->
+            if (!alive) return@forEachIndexed
+            val x = left + column * BrickGame.BRICK_WIDTH
+            val y = top + BrickGame.BRICKS_TOP + row * BrickGame.BRICK_HEIGHT
+            drawRect(BRICK_COLORS[row % BRICK_COLORS.size], Offset(x + 0.5f, y + 0.5f), Size(BrickGame.BRICK_WIDTH - 1f, BrickGame.BRICK_HEIGHT - 1f))
+        }
+    }
+    drawRect(Color.White, Offset(left + screen.paddleX, top + BrickGame.PADDLE_TOP), Size(BrickGame.PADDLE_WIDTH, BrickGame.PADDLE_HEIGHT))
+    drawCircle(Color.White, BrickGame.BALL_RADIUS, Offset(left + screen.ballX, top + screen.ballY))
+
+    val message = when (screen.state) {
+        BrickState.Ready -> "Press to launch"
+        BrickState.Paused -> "Paused"
+        BrickState.Won -> "You win! Press to restart"
+        BrickState.Lost -> "Game over. Press to restart"
+        BrickState.Playing -> null
+    }
+    if (message != null) drawLabel(text, message, CENTER_X, top + 60f, WIDTH, style(10f, Color.White, bold = true), centered = true)
+    drawLabel(text, "Score ${screen.score}   Lives ${screen.lives}", CENTER_X, TOP + 105f, WIDTH, style(9f), centered = true)
 }

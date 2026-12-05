@@ -11,6 +11,9 @@ interface MenuActions {
     fun openStopwatch()
     fun openCalendar()
     fun openNote(note: Note)
+    fun newNote()
+    fun openContact(contact: Contact)
+    fun openBrick()
     fun openPhotos()
 
     companion object {
@@ -25,6 +28,9 @@ interface MenuActions {
             override fun openStopwatch() = Unit
             override fun openCalendar() = Unit
             override fun openNote(note: Note) = Unit
+            override fun newNote() = Unit
+            override fun openContact(contact: Contact) = Unit
+            override fun openBrick() = Unit
             override fun openPhotos() = Unit
         }
     }
@@ -44,11 +50,12 @@ object MenuTree {
         repeatMode: () -> RepeatMode = { RepeatMode.Off },
         playlists: () -> List<Playlist> = { emptyList() },
         notes: () -> List<Note> = { emptyList() },
+        contacts: () -> List<Contact> = { emptyList() },
     ): MenuNode = MenuNode.branch("iPod") {
         listOfNotNull(
             MenuNode.branch("Music") { musicMenu(songs, playlists, actions) },
             MenuNode.action("Photos") { actions.openPhotos() },
-            MenuNode.branch("Extras") { extrasMenu(notes, actions) },
+            MenuNode.branch("Extras") { extrasMenu(notes, contacts, actions) },
             MenuNode.branch("Settings") { settingsMenu(musicFolderLabel, shuffleMode, repeatMode, actions) },
             MenuNode.action("Shuffle Songs") { actions.shuffleAll() },
             MenuNode.leaf("Backlight"),
@@ -68,15 +75,21 @@ object MenuTree {
         MenuNode.branch("Genres") { genreNodes(songs(), actions) },
     )
 
-    private fun extrasMenu(notes: () -> List<Note>, actions: MenuActions) = listOf(
+    private fun extrasMenu(notes: () -> List<Note>, contacts: () -> List<Contact>, actions: MenuActions) = listOf(
         MenuNode.action("Clock") { actions.openClock() },
-        MenuNode.leaf("Contacts"),
+        MenuNode.branch("Contacts") {
+            mergeSortedWith(contacts(), compareBy(NameOrder) { it.name })
+                .map { contact -> MenuNode.action(contact.name) { actions.openContact(contact) } }
+        },
         MenuNode.action("Calendar") { actions.openCalendar() },
         MenuNode.branch("Notes") {
-            notes().map { note -> MenuNode.action(note.name) { actions.openNote(note) } }
+            listOf(MenuNode.action("New Note") { actions.newNote() }) +
+                mergeSortedWith(notes(), compareBy(NameOrder) { it.name })
+                    .map { note -> MenuNode.action(note.name) { actions.openNote(note) } }
         },
         MenuNode.branch("Games") {
-            listOf("Brick", "Music Quiz", "Parachute", "Solitaire").map { MenuNode.leaf(it) }
+            listOf(MenuNode.action("Brick") { actions.openBrick() }) +
+                listOf("Music Quiz", "Parachute", "Solitaire").map { MenuNode.leaf(it) }
         },
         MenuNode.action("Stopwatch") { actions.openStopwatch() },
         MenuNode.leaf("Screen Lock"),

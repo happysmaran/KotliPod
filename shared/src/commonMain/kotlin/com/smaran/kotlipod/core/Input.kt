@@ -10,4 +10,7 @@ sealed interface Input {
     data object PlayPause : Input
     data object Next : Input
     data object Previous : Input
+
+    // The full contents of the text field, which only a note being edited accepts.
+    data class Replace(val text: String) : Input
 }

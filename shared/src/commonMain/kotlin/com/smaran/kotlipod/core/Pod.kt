@@ -15,6 +15,7 @@ class Pod(
     private var playlists: List<Playlist> = emptyList()
     private var notes: List<Note> = emptyList()
     private var photos: List<Photo> = emptyList()
+    private var contacts: List<Contact> = emptyList()
     private var folder: PickedFolder? = null
     private var scanning = false
 
@@ -40,6 +41,7 @@ class Pod(
             songs = { songs },
             playlists = { playlists },
             notes = { notes },
+            contacts = { contacts },
             musicFolderLabel = { folderLabel() },
             actions = this,
             hasNowPlaying = { queue.current != null },
@@ -76,8 +78,9 @@ class Pod(
     fun handle(input: Input) {
         when (input) {
             Input.PlayPause -> togglePlayback()
-            Input.Next -> skipForward()
-            Input.Previous -> skipBack()
+            Input.Next -> if (page?.usesSkipButtons == true) page?.scroll(2) else skipForward()
+            Input.Previous -> if (page?.usesSkipButtons == true) page?.scroll(-2) else skipBack()
+            is Input.Replace -> page?.replace(input.text)
             Input.Back, Input.Select, is Input.Scroll -> navigate(input)
         }
         onChanged()
@@ -113,7 +116,29 @@ class Pod(
     }
 
     override fun openNote(note: Note) {
-        page = NotePage(note)
+        page = NotePage(note, editable = true) { rememberNote(it, replacing = note.name) }
+    }
+
+    override fun newNote() {
+        val taken = notes.map { it.name.lowercase() }.toSet()
+        val name = generateSequence(1) { it + 1 }.map { "Note $it" }.first { it.lowercase() !in taken }
+        val note = Note(name, "")
+        page = NotePage(note, editable = true) { rememberNote(it, replacing = name) }.also { it.select() }
+    }
+
+    override fun openContact(contact: Contact) {
+        page = NotePage(Note(contact.name, contact.details()))
+    }
+
+    override fun openBrick() {
+        page = BrickPage(BrickGame(), services.clock)
+    }
+
+    // Edits last until the app closes or another folder is chosen.
+    private fun rememberNote(note: Note, replacing: String) {
+        val index = notes.indexOfFirst { it.name == replacing }
+        notes = if (index >= 0) notes.toMutableList().also { it[index] = note } else notes + note
+        navigator.refresh()
     }
 
     override fun openPhotos() {
@@ -181,6 +206,7 @@ class Pod(
         val playlists: List<Playlist> = emptyList(),
         val notes: List<Note> = emptyList(),
         val photos: List<Photo> = emptyList(),
+        val contacts: List<Contact> = emptyList(),
     )
 
     private fun readFolder(location: String): FolderContents {
@@ -191,6 +217,7 @@ class Pod(
             playlists = scanner.scanPlaylists(location, found),
             notes = scanner.scanNotes(location),
             photos = scanner.scanPhotos(location),
+            contacts = scanner.scanContacts(location),
         )
     }
 
@@ -199,6 +226,7 @@ class Pod(
         playlists = contents.playlists
         notes = contents.notes
         photos = contents.photos
+        contacts = contents.contacts
         thumbnails.clear()
     }
 

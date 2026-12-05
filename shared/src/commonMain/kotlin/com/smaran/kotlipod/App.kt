@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import com.smaran.kotlipod.core.BrickScreen
+import com.smaran.kotlipod.core.BrickState
 import com.smaran.kotlipod.core.ClockScreen
 import com.smaran.kotlipod.core.NowPlayingScreen
 import com.smaran.kotlipod.core.PlatformServices
@@ -37,6 +39,7 @@ fun App(services: PlatformServices = PlatformServices.Unavailable) {
 
 private fun refreshIntervalMs(screen: Screen): Long? = when {
     screen is StopwatchScreen && screen.running -> 50L
+    screen is BrickScreen && screen.state == BrickState.Playing -> 16L
     screen is NowPlayingScreen || screen is ClockScreen -> 250L
     else -> null
 }

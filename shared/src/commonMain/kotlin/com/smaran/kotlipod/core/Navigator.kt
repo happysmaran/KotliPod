@@ -27,7 +27,7 @@ class Navigator(root: MenuNode, private val visibleRows: Int = DEFAULT_VISIBLE_R
             is Input.Scroll -> scroll(input.detents)
             Input.Select -> open()
             Input.Back -> back()
-            Input.PlayPause, Input.Next, Input.Previous -> Unit
+            Input.PlayPause, Input.Next, Input.Previous, is Input.Replace -> Unit
         }
     }
 

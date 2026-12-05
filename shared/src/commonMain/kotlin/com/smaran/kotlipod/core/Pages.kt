@@ -7,6 +7,11 @@ internal interface Page {
     fun screen(playback: PlaybackState): Screen
     fun scroll(detents: Int) {}
     fun select() {}
+    fun replace(text: String) {}
+
+    // Whether Next and Previous move the page instead of changing the track.
+    val usesSkipButtons: Boolean get() = false
+    val acceptsText: Boolean get() = false
 
     // True if the page used Menu itself and should stay open.
     fun back(): Boolean = false
@@ -101,20 +106,81 @@ internal class CalendarPage(private val clock: DeviceClock) : Page {
     }
 }
 
-internal class NotePage(private val note: Note) : Page {
-    private val lines = wrapText(note.text, NOTE_COLUMNS)
+internal const val MAX_NOTE_CHARS = 4096
+
+// `onEdited` receives the note when editing ends with changed text. Nothing is written to disk.
+internal class NotePage(
+    private var note: Note,
+    private val editable: Boolean = false,
+    private val onEdited: (Note) -> Unit = {},
+) : Page {
+    private var text = note.text
+    private var editing = false
     private var first = 0
 
-    override fun screen(playback: PlaybackState) =
-        NoteScreen(note.name, lines.drop(first).take(NOTE_ROWS), playback)
+    override val acceptsText: Boolean get() = editing
+
+    override fun screen(playback: PlaybackState): Screen {
+        val lines = shownLines()
+        if (editing) first = maxOf(0, lines.size - NOTE_ROWS)
+        return NoteScreen(note.name, lines.drop(first).take(NOTE_ROWS), text, editing, playback)
+    }
 
     override fun scroll(detents: Int) {
-        first = (first + detents).coerceIn(0, maxOf(0, lines.size - NOTE_ROWS))
+        if (editing) return
+        first = (first + detents).coerceIn(0, maxOf(0, shownLines().size - NOTE_ROWS))
     }
+
+    override fun select() {
+        if (editable && !editing) editing = true
+    }
+
+    override fun replace(text: String) {
+        if (editing) this.text = text.take(MAX_NOTE_CHARS)
+    }
+
+    override fun back(): Boolean {
+        if (!editing) return false
+        editing = false
+        if (text != note.text) {
+            note = note.copy(text = text)
+            onEdited(note)
+        }
+        first = 0
+        return true
+    }
+
+    // The cursor is drawn as an underscore at the end of the text.
+    private fun shownLines() = wrapText(if (editing) "${text}_" else text, NOTE_COLUMNS)
 
     private companion object {
         const val NOTE_COLUMNS = 30
         const val NOTE_ROWS = 8
+    }
+}
+
+internal class BrickPage(private val game: BrickGame, private val clock: DeviceClock) : Page {
+    override val usesSkipButtons: Boolean get() = true
+
+    override fun screen(playback: PlaybackState): Screen {
+        game.advance(clock.monotonicMs())
+        return BrickScreen(
+            bricks = game.bricks.map { it.toList() },
+            paddleX = game.paddleX,
+            ballX = game.ballX,
+            ballY = game.ballY,
+            score = game.score,
+            lives = game.lives,
+            state = game.state,
+            playback = playback,
+        )
+    }
+
+    override fun scroll(detents: Int) = game.movePaddle(detents)
+
+    override fun select() {
+        game.advance(clock.monotonicMs())
+        game.press()
     }
 }
 

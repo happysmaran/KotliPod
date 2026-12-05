@@ -24,6 +24,7 @@ interface LibraryScanner {
     // Text files and images in the folder's "Notes" and "Photos" subfolders.
     fun scanNotes(folderPath: String): List<Note> = emptyList()
     fun scanPhotos(folderPath: String): List<Photo> = emptyList()
+    fun scanContacts(folderPath: String): List<Contact> = emptyList()
 
     // null if the image cannot be decoded. Slow; call off the UI thread.
     fun loadImage(path: String): PixelImage? = null

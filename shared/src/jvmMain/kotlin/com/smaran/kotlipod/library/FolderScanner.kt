@@ -1,5 +1,6 @@
 package com.smaran.kotlipod.library
 
+import com.smaran.kotlipod.core.Contact
 import com.smaran.kotlipod.core.LibraryScanner
 import com.smaran.kotlipod.core.Note
 import com.smaran.kotlipod.core.Photo
@@ -41,6 +42,11 @@ class FolderScanner(private val tagReader: TagReader) : LibraryScanner {
             // Keeps a stray log file out of memory.
             if (file.length() > MAX_NOTE_BYTES) return@mapNotNull null
             runCatching { Note(file.nameWithoutExtension, file.readText()) }.getOrNull()
+        }
+
+    override fun scanContacts(folderPath: String): List<Contact> =
+        filesIn(folderPath, "Contacts", setOf("vcf")).flatMap { file ->
+            runCatching { parseVCards(file.readText()) }.getOrDefault(emptyList())
         }
 
     override fun scanPhotos(folderPath: String): List<Photo> =
