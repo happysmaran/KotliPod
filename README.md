@@ -14,21 +14,21 @@ wheel for Menu. Keyboard: arrow up/down scroll, Enter selects, Escape or Backspa
 
 ## Music library and playback
 
-The library starts empty. Choose **Settings → Select Music Folder** (first row) to pick a folder; it is scanned recursively for `.mp3`, `.m4a`, `.wav` and `.aif/.aiff` files, and the songs appear under **Music**. On desktop, `.m3u` and `.m3u8` files in the folder appear under **Music → Playlists**. Selecting a song plays it from that list and opens **Now Playing**; Play/Pause (Space) toggles playback, Next and Previous (right and left arrows) change tracks, and Previous restarts a song that is more than three seconds in. **Shuffle** (Off, Songs, Albums) and **Repeat** (Off, One, All) are under **Settings**.
+The library starts empty. Choose **Settings --> Select Music Folder** (first row) to pick a folder; it is scanned recursively for `.mp3`, `.m4a`, `.wav` and `.aif/.aiff` files, and the songs appear under **Music**. On desktop, `.m3u` and `.m3u8` files in the folder appear under **Music --> Playlists**. Selecting a song plays it from that list and opens **Now Playing**; Play/Pause (Space) toggles playback, Next and Previous (right and left arrows) change tracks, and Previous restarts a song that is more than three seconds in. **Shuffle** (Off, Songs, Albums) and **Repeat** (Off, One, All) are under **Settings**.
 
 Music files are only ever read. Decoding happens in memory, using the first decoder that works: Java Sound (with the MP3/AAC plugins), macOS `afconvert` (writes to a temporary directory that is deleted afterwards), then `ffmpeg` (streams raw PCM over a pipe).
 
 ### Android and iOS
 
-Android plays through `MediaPlayer` and reads the folder granted by the system folder picker (a document-tree URI). iOS plays through `AVAudioPlayer`, reads the folder returned by the document picker, and reads tags with AVFoundation, which has no genre. Both read the music in place and never write to it. Run them with the `androidApp` run configuration and by opening `iosApp/iosApp.xcodeproj` in Xcode. Playback stops when the app is closed or sent to the background; there is no background-audio service yet.
+Android plays through `MediaPlayer` and reads the folder granted by the system folder picker (a document-tree URI). iOS plays through `AVAudioPlayer`, reads the folder returned by the document picker, and reads tags with AVFoundation, which has no genre. Both read the music in place and never write to it. Run them with the `androidApp` run configuration and by opening `iosApp/iosApp.xcodeproj` in Xcode. Playback stops when the app is closed or sent to the background; there is no background-audio service yet. Furthermore, the iOS System does not actually work on an actual iOS device yet, that requires further Xcode debugging.
 
 ## Extras and Photos
 
-**Clock**, **Stopwatch** and **Calendar** are under **Extras**. On desktop, `.txt` files in a `Notes` subfolder of the music folder appear under **Extras → Notes**, and images in a `Photos` subfolder appear under **Photos**.
+**Clock**, **Stopwatch** and **Calendar** are under **Extras**. On desktop images in a `Photos` subfolder appear under **Photos**, and `.vcf` files in a `Contacts` subfolder appear under **Extras --> Contacts**. Notes have some limitations that were kept due to time's sake (see below).
 
-**Brick** is under **Extras → Games**: the wheel (or the left and right arrows) moves the paddle and the center button launches and pauses. `.vcf` files in a `Contacts` subfolder appear under **Extras → Contacts**.
+There are games too.:**Brick** is under **Extras --> Games**: the wheel (or the left and right arrows) moves the paddle and the center button launches and pauses.
 
-Notes can be edited: open one and press the center button, then type. On desktop use the keyboard; on phones the system keyboard appears. Press Menu to finish. Edits are kept in memory only: nothing is written to your folder, and they are lost when the app closes or another folder is chosen. **New Note** starts an empty note, which is kept only if it has text.
+Notes can be edited: open one and press the center button, then type. On desktop use the keyboard and on phones the system keyboard appears. Press Menu to finish. Edits are kept in memory only: nothing is written to your folder, and they are lost when the app closes or another folder is chosen. **New Note** starts an empty note, which is kept only if it has text.
 
 ## Test
 
