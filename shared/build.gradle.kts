@@ -70,3 +70,12 @@ kotlin {
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
+tasks.register<JavaExec>("jvmBenchmark") {
+    group = "verification"
+    description = "Times the sort and shuffle implementations against the standard library."
+    val testCompilation = kotlin.jvm().compilations.getByName("test")
+    classpath = files(testCompilation.output.allOutputs, testCompilation.runtimeDependencyFiles)
+    mainClass.set("com.smaran.kotlipod.bench.BenchmarksKt")
+    workingDir = projectDir
+    jvmArgs("-Xms1g", "-Xmx1g")
+}
