@@ -15,6 +15,9 @@ internal interface Page {
 
     // True if the page used Menu itself and should stay open.
     fun back(): Boolean = false
+
+    // The page has nothing more to do and is closed.
+    val finished: Boolean get() = false
 }
 
 internal class ClockPage(private val clock: DeviceClock) : Page {
@@ -258,5 +261,66 @@ internal class PhotosPage(
 
     companion object {
         const val PAGE_SIZE = 12
+    }
+}
+
+internal class ContrastPage(private var value: Float, private val onChange: (Float) -> Unit) : Page {
+    override fun screen(playback: PlaybackState) = ContrastScreen(value, playback)
+
+    override fun scroll(detents: Int) {
+        value = (value + detents * STEP).coerceIn(0f, 1f)
+        onChange(value)
+    }
+
+    private companion object {
+        const val STEP = 0.05f
+    }
+}
+
+// The first time through, the digits entered become the combination; after that they must match it.
+// Menu does nothing while locked.
+internal class LockPage(private var code: String?, private val onCodeSet: (String) -> Unit) : Page {
+    private val entered = StringBuilder()
+    private var digit = 0
+    private var wrong = false
+    private var unlocked = false
+
+    override val finished: Boolean get() = unlocked
+
+    override fun screen(playback: PlaybackState): Screen {
+        val prompt = when {
+            code == null -> "Set combination"
+            wrong -> "Wrong combination"
+            else -> "Enter combination"
+        }
+        return LockScreen(prompt, entered.length, CODE_LENGTH, digit, playback)
+    }
+
+    override fun scroll(detents: Int) {
+        digit = ((digit + detents) % 10 + 10) % 10
+    }
+
+    override fun select() {
+        wrong = false
+        entered.append(digit)
+        digit = 0
+        if (entered.length < CODE_LENGTH) return
+        val attempt = entered.toString()
+        entered.clear()
+        val expected = code
+        when {
+            expected == null -> {
+                code = attempt
+                onCodeSet(attempt)
+            }
+            attempt == expected -> unlocked = true
+            else -> wrong = true
+        }
+    }
+
+    override fun back(): Boolean = !unlocked
+
+    private companion object {
+        const val CODE_LENGTH = 4
     }
 }

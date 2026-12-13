@@ -8,6 +8,9 @@ import platform.AVFoundation.AVMetadataCommonKeyArtist
 import platform.AVFoundation.AVMetadataCommonKeyTitle
 import platform.AVFoundation.AVMetadataItem
 import platform.AVFoundation.AVURLAsset
+import platform.AVFoundation.stringValue
+import platform.AVFoundation.commonKey
+import platform.AVFoundation.commonMetadata
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.Foundation.NSDirectoryEnumerationSkipsHiddenFiles
 import platform.Foundation.NSFileManager

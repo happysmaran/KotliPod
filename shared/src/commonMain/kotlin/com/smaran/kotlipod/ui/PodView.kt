@@ -3,6 +3,19 @@ package com.smaran.kotlipod.ui
 // the number of imports needed is insane
 // flutter final boss
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.translate
+import com.smaran.kotlipod.core.ContrastScreen
+import com.smaran.kotlipod.core.Display
+import com.smaran.kotlipod.core.LockScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -74,6 +87,8 @@ import com.smaran.kotlipod.core.audio.PlaybackState
 @Composable
 fun PodView(
     screen: Screen,
+    depth: Int,
+    display: Display,
     onInput: (Input) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,6 +99,27 @@ fun PodView(
     val currentOnInput by rememberUpdatedState(onInput)
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    val slides = remember { SlideTracker() }
+    slides.observe(screen, depth)
+    val slideProgress = remember { Animatable(1f) }
+    LaunchedEffect(slides.version) {
+        if (slides.version > 0) {
+            slideProgress.snapTo(0f)
+            slideProgress.animateTo(1f, tween(SLIDE_MS, easing = FastOutSlowInEasing))
+        }
+    }
+
+    val overlong = density.hasOverlongText(screen, textMeasurer)
+    val marqueeKey = marqueeKey(screen)
+    var marqueeMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(marqueeKey, overlong) {
+        marqueeMs = 0L
+        if (overlong) {
+            val start = withFrameNanos { it }
+            while (true) withFrameNanos { marqueeMs = (it - start) / 1_000_000 }
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -140,8 +176,10 @@ fun PodView(
                     }
                 },
         ) {
+            val progress = slideProgress.value
+            val slide = slides.from?.takeIf { progress < 1f }?.let { Slide(it, slides.direction, progress) }
             scale(pxPerUnit, pivot = Offset.Zero) {
-                drawPod(screen, textMeasurer, bitmaps)
+                drawPod(screen, display, textMeasurer, bitmaps, marqueeMs, slide)
             }
         }
     }
@@ -189,7 +227,14 @@ private fun keyToInput(event: KeyEvent): Input? {
     }
 }
 
-private fun DrawScope.drawPod(screen: Screen, text: TextMeasurer, bitmaps: BitmapCache) {
+private fun DrawScope.drawPod(
+    screen: Screen,
+    display: Display,
+    text: TextMeasurer,
+    bitmaps: BitmapCache,
+    marqueeMs: Long,
+    slide: Slide?,
+) {
     drawRoundRect(
         color = Palette.Body,
         size = Size(PodLayout.BODY_WIDTH, PodLayout.BODY_HEIGHT),
@@ -207,39 +252,87 @@ private fun DrawScope.drawPod(screen: Screen, text: TextMeasurer, bitmaps: Bitma
         size = Size(PodLayout.SCREEN_WIDTH + 10f, PodLayout.SCREEN_HEIGHT + 10f),
         cornerRadius = CornerRadius(5f),
     )
-    drawScreen(screen, text, bitmaps)
+    drawScreen(screen, display, text, bitmaps, marqueeMs, slide)
     drawWheel(text)
 }
 
-private fun DrawScope.drawScreen(screen: Screen, text: TextMeasurer, bitmaps: BitmapCache) {
+// Everything on the emulated display passes through one filter, so backlight and contrast
+// change every screen without each one knowing about them.
+private fun DrawScope.drawScreen(
+    screen: Screen,
+    display: Display,
+    text: TextMeasurer,
+    bitmaps: BitmapCache,
+    marqueeMs: Long,
+    slide: Slide?,
+) {
     val left = PodLayout.SCREEN_LEFT
     val top = PodLayout.SCREEN_TOP
     val width = PodLayout.SCREEN_WIDTH
+    val bounds = Rect(left, top, left + width, top + PodLayout.SCREEN_HEIGHT)
 
-    clipRect(left, top, left + width, top + PodLayout.SCREEN_HEIGHT) {
-        drawRect(
-            color = Palette.ScreenBackground,
-            topLeft = Offset(left, top),
-            size = Size(width, PodLayout.SCREEN_HEIGHT),
-        )
-
-        when (screen) {
-            is ListScreen -> drawList(screen, text)
-            is NowPlayingScreen -> drawNowPlaying(screen, text)
-            is ClockScreen -> drawClock(screen, text)
-            is StopwatchScreen -> drawStopwatch(screen, text)
-            is CalendarScreen -> drawCalendar(screen, text)
-            is NoteScreen -> drawNote(screen, text)
-            is PhotoGridScreen -> drawPhotoGrid(screen, text, bitmaps)
-            is PhotoScreen -> drawPhoto(screen, text, bitmaps)
-            is BrickScreen -> drawBrick(screen, text)
+    clipRect(bounds.left, bounds.top, bounds.right, bounds.bottom) {
+        val canvas = drawContext.canvas
+        canvas.saveLayer(bounds, Paint().apply { colorFilter = displayFilter(display) })
+        if (slide == null) {
+            drawFrame(screen, text, bitmaps, marqueeMs)
+        } else {
+            val sign = slide.direction
+            translate(-sign * width * slide.progress, 0f) { drawFrame(slide.from, text, bitmaps, null) }
+            translate(sign * width * (1f - slide.progress), 0f) { drawFrame(screen, text, bitmaps, marqueeMs) }
         }
-
-        drawTitleBar(screen.title, screen.playback, text)
+        canvas.restore()
     }
 }
 
-private fun DrawScope.drawList(screen: ListScreen, text: TextMeasurer) {
+// Contrast 0.5 leaves colors unchanged; the backlight off dims everything but keeps it readable.
+internal fun displayFilter(display: Display): ColorFilter {
+    val gain = CONTRAST_MIN_GAIN + CONTRAST_GAIN_RANGE * display.contrast.coerceIn(0f, 1f)
+    val dim = if (display.backlit) 1f else UNLIT_BRIGHTNESS
+    val scale = gain * dim
+    // Pivots around mid-grey; offsets are in 0..255 units.
+    val offset = 127.5f * (1f - gain) * dim
+    return ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                scale, 0f, 0f, 0f, offset,
+                0f, scale, 0f, 0f, offset,
+                0f, 0f, scale, 0f, offset,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        ),
+    )
+}
+
+private const val CONTRAST_MIN_GAIN = 0.4f
+private const val CONTRAST_GAIN_RANGE = 1.2f
+private const val UNLIT_BRIGHTNESS = 0.3f
+
+private fun DrawScope.drawFrame(screen: Screen, text: TextMeasurer, bitmaps: BitmapCache, marqueeMs: Long?) {
+    drawRect(
+        color = Palette.ScreenBackground,
+        topLeft = Offset(PodLayout.SCREEN_LEFT, PodLayout.SCREEN_TOP),
+        size = Size(PodLayout.SCREEN_WIDTH, PodLayout.SCREEN_HEIGHT),
+    )
+
+    when (screen) {
+        is ListScreen -> drawList(screen, text, marqueeMs)
+        is NowPlayingScreen -> drawNowPlaying(screen, text, marqueeMs)
+        is ClockScreen -> drawClock(screen, text)
+        is StopwatchScreen -> drawStopwatch(screen, text)
+        is CalendarScreen -> drawCalendar(screen, text)
+        is NoteScreen -> drawNote(screen, text)
+        is PhotoGridScreen -> drawPhotoGrid(screen, text, bitmaps)
+        is PhotoScreen -> drawPhoto(screen, text, bitmaps)
+        is BrickScreen -> drawBrick(screen, text)
+        is ContrastScreen -> drawContrast(screen, text)
+        is LockScreen -> drawLock(screen, text)
+    }
+
+    drawTitleBar(screen.title, screen.playback, text, marqueeMs)
+}
+
+private fun DrawScope.drawList(screen: ListScreen, text: TextMeasurer, marqueeMs: Long?) {
     val left = PodLayout.SCREEN_LEFT
     val top = PodLayout.SCREEN_TOP
     val width = PodLayout.SCREEN_WIDTH
@@ -264,14 +357,15 @@ private fun DrawScope.drawList(screen: ListScreen, text: TextMeasurer) {
             label = row.text,
             x = left + 8f,
             centerY = rowCenter,
-            maxWidth = width - 28f,
+            maxWidth = ROW_TEXT_WIDTH,
             style = TextStyle(fontSize = 12f.toSp(), color = ink),
+            marqueeMs = marqueeMs.takeIf { selected },
         )
         if (row.hasChildren) drawChevron(left + width - 11f, rowCenter, ink)
     }
 }
 
-private fun DrawScope.drawNowPlaying(screen: NowPlayingScreen, text: TextMeasurer) {
+private fun DrawScope.drawNowPlaying(screen: NowPlayingScreen, text: TextMeasurer, marqueeMs: Long?) {
     val left = PodLayout.SCREEN_LEFT
     val top = PodLayout.SCREEN_TOP + PodLayout.TITLE_BAR_HEIGHT
     val width = PodLayout.SCREEN_WIDTH
@@ -291,9 +385,9 @@ private fun DrawScope.drawNowPlaying(screen: NowPlayingScreen, text: TextMeasure
 
     val line = TextStyle(fontSize = 11f.toSp(), color = Color.Black)
     val heading = line.copy(fontWeight = FontWeight.Bold)
-    drawLabel(text, screen.songTitle, centerX, top + 30f, width - 16f, heading, centered = true)
-    drawLabel(text, screen.artist, centerX, top + 46f, width - 16f, line, centered = true)
-    drawLabel(text, screen.album, centerX, top + 62f, width - 16f, line, centered = true)
+    drawLabel(text, screen.songTitle, centerX, top + 30f, PLAYING_TEXT_WIDTH, heading, centered = true, marqueeMs = marqueeMs)
+    drawLabel(text, screen.artist, centerX, top + 46f, PLAYING_TEXT_WIDTH, line, centered = true, marqueeMs = marqueeMs)
+    drawLabel(text, screen.album, centerX, top + 62f, PLAYING_TEXT_WIDTH, line, centered = true, marqueeMs = marqueeMs)
 
     val barLeft = left + 12f
     val barTop = top + 79f
@@ -305,6 +399,7 @@ private fun DrawScope.drawNowPlaying(screen: NowPlayingScreen, text: TextMeasure
     }
     drawRect(Palette.Selection, Offset(barLeft, barTop), Size(barWidth * fraction, 7f))
     drawRect(Palette.TitleBarLine, Offset(barLeft, barTop), Size(barWidth, 7f), style = Stroke(width = 1f))
+    if (screen.scrubbing) drawScrubber(Offset(barLeft + barWidth * fraction, barTop + 3.5f))
 
     val timesY = barTop + 17f
     val remaining = (screen.durationMs - screen.positionMs).coerceAtLeast(0L)
@@ -312,12 +407,17 @@ private fun DrawScope.drawNowPlaying(screen: NowPlayingScreen, text: TextMeasure
     drawLabel(text, "-" + formatTime(remaining), barLeft + barWidth - 16f, timesY, 60f, small, centered = true)
 }
 
+private fun DrawScope.drawScrubber(center: Offset) {
+    drawCircle(Color.White, 6f, center)
+    drawCircle(Palette.Selection, 6f, center, style = Stroke(width = 1.5f))
+}
+
 private fun formatTime(milliseconds: Long): String {
     val seconds = milliseconds / 1000
     return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
 
-private fun DrawScope.drawTitleBar(title: String, playback: PlaybackState, text: TextMeasurer) {
+private fun DrawScope.drawTitleBar(title: String, playback: PlaybackState, text: TextMeasurer, marqueeMs: Long?) {
     val left = PodLayout.SCREEN_LEFT
     val top = PodLayout.SCREEN_TOP
     val height = PodLayout.TITLE_BAR_HEIGHT
@@ -343,9 +443,10 @@ private fun DrawScope.drawTitleBar(title: String, playback: PlaybackState, text:
         label = title,
         x = left + width / 2f,
         centerY = top + height / 2f,
-        maxWidth = width - 56f,
+        maxWidth = TITLE_TEXT_WIDTH,
         style = TextStyle(fontSize = 12f.toSp(), fontWeight = FontWeight.Bold, color = Color.Black),
         centered = true,
+        marqueeMs = marqueeMs,
     )
 
     val ink = Palette.Selection
@@ -445,7 +546,21 @@ internal fun DrawScope.drawLabel(
     maxWidth: Float,
     style: TextStyle,
     centered: Boolean = false,
+    // When given, text wider than maxWidth scrolls instead of being cut off with an ellipsis.
+    marqueeMs: Long? = null,
 ) {
+    if (marqueeMs != null) {
+        val full = measurer.measure(text = label, style = style, softWrap = false, maxLines = 1)
+        if (full.size.width > maxWidth) {
+            val originX = if (centered) x - maxWidth / 2f else x
+            val top = centerY - full.size.height / 2f
+            val shift = marqueeOffset(full.size.width - maxWidth, marqueeMs)
+            clipRect(originX, top, originX + maxWidth, top + full.size.height) {
+                drawText(full, topLeft = Offset(originX - shift, top))
+            }
+            return
+        }
+    }
     val layout = measurer.measure(
         text = label,
         style = style,
@@ -455,4 +570,31 @@ internal fun DrawScope.drawLabel(
     )
     val originX = if (centered) x - layout.size.width / 2f else x
     drawText(layout, topLeft = Offset(originX, centerY - layout.size.height / 2f))
+}
+
+private const val SLIDE_MS = 220
+
+internal class Slide(val from: Screen, val direction: Int, val progress: Float)
+
+// Going deeper slides the new screen in from the right; going back slides it in from the left.
+internal class SlideTracker {
+    private var lastScreen: Screen? = null
+    private var lastDepth: Int? = null
+    var from: Screen? = null
+        private set
+    var direction = 1
+        private set
+    var version = 0
+        private set
+
+    fun observe(screen: Screen, depth: Int) {
+        val previousDepth = lastDepth
+        if (previousDepth != null && depth != previousDepth) {
+            from = lastScreen
+            direction = if (depth > previousDepth) 1 else -1
+            version++
+        }
+        lastScreen = screen
+        lastDepth = depth
+    }
 }

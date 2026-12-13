@@ -10,6 +10,9 @@ class Navigator(root: MenuNode, private val visibleRows: Int = DEFAULT_VISIBLE_R
 
     private val stack = ArrayDeque<Frame>().apply { addLast(frameFor(root)) }
 
+    // Number of screens open
+    val depth: Int get() = stack.size
+
     val screen: ListScreen
         get() {
             val frame = stack.last()

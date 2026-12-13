@@ -14,6 +14,11 @@ interface MenuActions {
     fun newNote()
     fun openContact(contact: Contact)
     fun openBrick()
+    fun openAbout()
+    fun openLock()
+    fun openContrast()
+    fun cycleBacklight()
+    fun lightBacklight()
     fun openPhotos()
 
     companion object {
@@ -31,6 +36,11 @@ interface MenuActions {
             override fun newNote() = Unit
             override fun openContact(contact: Contact) = Unit
             override fun openBrick() = Unit
+            override fun openAbout() = Unit
+            override fun openLock() = Unit
+            override fun openContrast() = Unit
+            override fun cycleBacklight() = Unit
+            override fun lightBacklight() = Unit
             override fun openPhotos() = Unit
         }
     }
@@ -48,6 +58,7 @@ object MenuTree {
         hasNowPlaying: () -> Boolean = { false },
         shuffleMode: () -> ShuffleMode = { ShuffleMode.Off },
         repeatMode: () -> RepeatMode = { RepeatMode.Off },
+        backlight: () -> Backlight = { Backlight.Always },
         playlists: () -> List<Playlist> = { emptyList() },
         notes: () -> List<Note> = { emptyList() },
         contacts: () -> List<Contact> = { emptyList() },
@@ -56,9 +67,9 @@ object MenuTree {
             MenuNode.branch("Music") { musicMenu(songs, playlists, actions) },
             MenuNode.action("Photos") { actions.openPhotos() },
             MenuNode.branch("Extras") { extrasMenu(notes, contacts, actions) },
-            MenuNode.branch("Settings") { settingsMenu(musicFolderLabel, shuffleMode, repeatMode, actions) },
+            MenuNode.branch("Settings") { settingsMenu(musicFolderLabel, shuffleMode, repeatMode, backlight, actions) },
             MenuNode.action("Shuffle Songs") { actions.shuffleAll() },
-            MenuNode.leaf("Backlight"),
+            MenuNode.action("Backlight") { actions.lightBacklight() },
             if (hasNowPlaying()) MenuNode.action("Now Playing") { actions.showNowPlaying() } else null,
         )
     }
@@ -87,26 +98,24 @@ object MenuTree {
                 mergeSortedWith(notes(), compareBy(NameOrder) { it.name })
                     .map { note -> MenuNode.action(note.name) { actions.openNote(note) } }
         },
-        MenuNode.branch("Games") {
-            listOf(MenuNode.action("Brick") { actions.openBrick() }) +
-                listOf("Music Quiz", "Parachute", "Solitaire").map { MenuNode.leaf(it) }
-        },
+        MenuNode.branch("Games") { listOf(MenuNode.action("Brick") { actions.openBrick() }) },
         MenuNode.action("Stopwatch") { actions.openStopwatch() },
-        MenuNode.leaf("Screen Lock"),
+        MenuNode.action("Screen Lock") { actions.openLock() },
     )
 
     private fun settingsMenu(
         musicFolderLabel: () -> String,
         shuffleMode: () -> ShuffleMode,
         repeatMode: () -> RepeatMode,
+        backlight: () -> Backlight,
         actions: MenuActions,
     ) = listOf(
         MenuNode.action(musicFolderLabel()) { actions.chooseMusicFolder() },
-        MenuNode.leaf("About"),
+        MenuNode.action("About") { actions.openAbout() },
         MenuNode.action("Shuffle: ${shuffleMode()}") { actions.cycleShuffle() },
         MenuNode.action("Repeat: ${repeatMode()}") { actions.cycleRepeat() },
-        MenuNode.leaf("Backlight"),
-        MenuNode.leaf("Brightness"),
+        MenuNode.action("Backlight: ${backlight().label}") { actions.cycleBacklight() },
+        MenuNode.action("Contrast") { actions.openContrast() },
     )
 
     private fun songNodes(songs: List<Song>, actions: MenuActions) =

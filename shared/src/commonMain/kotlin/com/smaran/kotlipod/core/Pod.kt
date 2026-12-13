@@ -25,6 +25,12 @@ class Pod(
     private val queue = PlayQueue(random)
     private var showingNowPlaying = false
     private var page: Page? = null
+    private var scrubbing = false
+    private var lockCode: String? = null
+    private var backlight = Backlight.Always
+    private var contrast = 0.5f
+    private var lastInputMs = services.clock.monotonicMs()
+    private var litUntilMs = 0L
     private val stopwatch = Stopwatch(services.clock)
 
     // A null value records a photo that failed to load or is loading.
@@ -47,6 +53,7 @@ class Pod(
             hasNowPlaying = { queue.current != null },
             shuffleMode = { queue.shuffle },
             repeatMode = { queue.repeat },
+            backlight = { backlight },
         ),
     )
 
@@ -54,6 +61,16 @@ class Pod(
         // The player reports from an audio thread; the task runner brings it back to the UI thread.
         services.audioPlayer.onTrackEnded = { services.taskRunner.submit({}) { trackEnded() } }
     }
+
+    // Pages and Now Playing count as one level deeper than the menu beneath them.
+    val depth: Int get() = navigator.depth + if (page != null || showingNowPlaying) 1 else 0
+
+    val display: Display
+        get() {
+            val timeout = backlight.timeoutMs
+            val lit = timeout == null || services.clock.monotonicMs() < maxOf(litUntilMs, lastInputMs + timeout)
+            return Display(backlit = lit, contrast = contrast, timed = timeout != null && lit)
+        }
 
     val screen: Screen
         get() {
@@ -71,11 +88,13 @@ class Pod(
                 durationMs = if (loading) song.durationSeconds * 1000L else player.durationMs,
                 shuffle = queue.shuffle,
                 repeat = queue.repeat,
+                scrubbing = scrubbing,
                 playback = playback(),
             )
         }
 
     fun handle(input: Input) {
+        lastInputMs = services.clock.monotonicMs()
         when (input) {
             Input.PlayPause -> togglePlayback()
             Input.Next -> if (page?.usesSkipButtons == true) page?.scroll(2) else skipForward()
@@ -96,11 +115,28 @@ class Pod(
                 else -> Unit
             }
             !showingNowPlaying -> navigator.handle(input)
-            input == Input.Back -> {
-                showingNowPlaying = false
-                navigator.refresh()
+            else -> when (input) {
+                Input.Back -> if (scrubbing) {
+                    scrubbing = false
+                } else {
+                    showingNowPlaying = false
+                    navigator.refresh()
+                }
+                Input.Select -> if (queue.current != null && !loading) scrubbing = !scrubbing
+                is Input.Scroll -> if (scrubbing) scrub(input.detents)
+                else -> Unit
             }
         }
+        if (page?.finished == true) page = null
+    }
+
+    private fun scrub(detents: Int) {
+        if (loading) return
+        val player = services.audioPlayer
+        val duration = player.durationMs
+        if (duration <= 0L) return
+        val step = maxOf(1_000L, duration / 60)
+        player.seekTo((player.positionMs + detents * step).coerceIn(0L, duration))
     }
 
     override fun openClock() {
@@ -128,6 +164,28 @@ class Pod(
 
     override fun openContact(contact: Contact) {
         page = NotePage(Note(contact.name, contact.details()))
+    }
+
+    override fun openAbout() {
+        val text = "KotliPod\nA first-generation iPod nano emulator.\n\nSongs: ${songs.size}\nPlaylists: ${playlists.size}\nPhotos: ${photos.size}"
+        page = NotePage(Note("About", text))
+    }
+
+    override fun openLock() {
+        page = LockPage(lockCode) { lockCode = it }
+    }
+
+    override fun openContrast() {
+        page = ContrastPage(contrast) { contrast = it }
+    }
+
+    override fun cycleBacklight() {
+        backlight = Backlight.entries[(backlight.ordinal + 1) % Backlight.entries.size]
+        navigator.refresh()
+    }
+
+    override fun lightBacklight() {
+        litUntilMs = services.clock.monotonicMs() + BACKLIGHT_BUTTON_MS
     }
 
     override fun openBrick() {
@@ -259,6 +317,7 @@ class Pod(
 
     private fun startCurrent(play: Boolean = true) {
         requestedTrack++
+        scrubbing = false
         playWhenLoaded = play
         if (!loading) loadCurrent()
     }
@@ -340,6 +399,7 @@ class Pod(
     private fun finishQueue() {
         queue.clear()
         requestedTrack++
+        scrubbing = false
         if (!loading) services.audioPlayer.stop()
         showingNowPlaying = false
         navigator.refresh()
@@ -356,6 +416,7 @@ class Pod(
 
     private companion object {
         const val RESTART_THRESHOLD_MS = 3000L
+        const val BACKLIGHT_BUTTON_MS = 10_000L
         const val THUMBNAIL_WIDTH = 38
         const val THUMBNAIL_HEIGHT = 30
         const val PHOTO_WIDTH = 176

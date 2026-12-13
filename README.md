@@ -16,7 +16,9 @@ wheel for Menu. Keyboard: arrow up/down scroll, Enter selects, Escape or Backspa
 
 The library starts empty. Choose **Settings --> Select Music Folder** (first row) to pick a folder; it is scanned recursively for `.mp3`, `.m4a`, `.wav` and `.aif/.aiff` files, and the songs appear under **Music**. On desktop, `.m3u` and `.m3u8` files in the folder appear under **Music --> Playlists**. Selecting a song plays it from that list and opens **Now Playing**; Play/Pause (Space) toggles playback, Next and Previous (right and left arrows) change tracks, and Previous restarts a song that is more than three seconds in. **Shuffle** (Off, Songs, Albums) and **Repeat** (Off, One, All) are under **Settings**.
 
-Music files are only ever read. Decoding happens in memory, using the first decoder that works: Java Sound (with the MP3/AAC plugins), macOS `afconvert` (writes to a temporary directory that is deleted afterwards), then `ffmpeg` (streams raw PCM over a pipe).
+On **Now Playing**, use the center button to scrub: the wheel will then move the playback position and Menu returns to normal. **Settings --> Backlight** cycles Off, 2, 5, 10, 20 Secs, and Always On, and the main-menu **Backlight** entry lights the screen for ten seconds if it is set to be not always not. **Settings --> Contrast** is adjusted with the wheel. Both change how the whole display is drawn. **Extras --> Screen Lock** asks you to set a four-digit combination with the wheel, then requires it to unlock. Screens slide in and out as you move through the menus, and a selected title that is too long for the screen scrolls. Settings and the combination last until the app closes, they are not saved anywhere for simplicity's sake.
+
+Music files are only ever read, never modified. Decoding happens in memory, using the first decoder that works: Java Sound (with the MP3/AAC plugins), macOS `afconvert` (writes to a temporary directory that is deleted afterwards), then `ffmpeg` (streams raw PCM over a pipe).
 
 ### Android and iOS
 

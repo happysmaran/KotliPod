@@ -18,6 +18,8 @@ import com.smaran.kotlipod.core.BrickGame
 import com.smaran.kotlipod.core.BrickState
 import com.smaran.kotlipod.core.CalendarScreen
 import com.smaran.kotlipod.core.ClockScreen
+import com.smaran.kotlipod.core.ContrastScreen
+import com.smaran.kotlipod.core.LockScreen
 import com.smaran.kotlipod.core.NoteScreen
 import com.smaran.kotlipod.core.PhotoGridScreen
 import com.smaran.kotlipod.core.PhotoScreen
@@ -179,4 +181,34 @@ internal fun DrawScope.drawBrick(screen: BrickScreen, text: TextMeasurer) {
     }
     if (message != null) drawLabel(text, message, CENTER_X, top + 60f, WIDTH, style(10f, Color.White, bold = true), centered = true)
     drawLabel(text, "Score ${screen.score}   Lives ${screen.lives}", CENTER_X, TOP + 105f, WIDTH, style(9f), centered = true)
+}
+
+internal fun DrawScope.drawContrast(screen: ContrastScreen, text: TextMeasurer) {
+    val barLeft = LEFT + 16f
+    val barWidth = WIDTH - 32f
+    val barTop = TOP + 48f
+    drawRect(Palette.Selection, Offset(barLeft, barTop), Size(barWidth * screen.value, 12f))
+    drawRect(Palette.TitleBarLine, Offset(barLeft, barTop), Size(barWidth, 12f), style = Stroke(width = 1f))
+    drawLabel(text, "Turn wheel to adjust", CENTER_X, TOP + 80f, WIDTH, style(10f), centered = true)
+}
+
+internal fun DrawScope.drawLock(screen: LockScreen, text: TextMeasurer) {
+    drawLabel(text, screen.prompt, CENTER_X, TOP + 18f, WIDTH, style(12f, bold = true), centered = true)
+    val boxWidth = 24f
+    val gap = 8f
+    val left = CENTER_X - (screen.codeLength * boxWidth + (screen.codeLength - 1) * gap) / 2f
+    repeat(screen.codeLength) { index ->
+        val x = left + index * (boxWidth + gap)
+        val current = index == screen.enteredCount
+        val label = when {
+            index < screen.enteredCount -> "•"
+            current -> screen.digit.toString()
+            else -> ""
+        }
+        if (current) drawRect(Palette.Selection, Offset(x, TOP + 44f), Size(boxWidth, 30f))
+        drawRect(Palette.TitleBarLine, Offset(x, TOP + 44f), Size(boxWidth, 30f), style = Stroke(width = 1f))
+        val ink = if (current) Color.White else Color.Black
+        drawLabel(text, label, x + boxWidth / 2f, TOP + 59f, boxWidth, style(18f, ink, bold = true), centered = true)
+    }
+    drawLabel(text, "Turn to choose and press to enter", CENTER_X, TOP + 92f, WIDTH, style(9f), centered = true)
 }

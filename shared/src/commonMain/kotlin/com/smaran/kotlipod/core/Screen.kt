@@ -18,6 +18,7 @@ data class NowPlayingScreen(
     val durationMs: Long,
     val shuffle: ShuffleMode,
     val repeat: RepeatMode,
+    val scrubbing: Boolean,
     override val playback: PlaybackState,
 ) : Screen {
     override val title: String get() = "Now Playing"
@@ -86,3 +87,18 @@ data class PhotoScreen(
     val image: PixelImage?,
     override val playback: PlaybackState,
 ) : Screen
+
+
+data class ContrastScreen(val value: Float, override val playback: PlaybackState) : Screen {
+    override val title: String get() = "Contrast"
+}
+
+data class LockScreen(
+    val prompt: String,
+    val enteredCount: Int,
+    val codeLength: Int,
+    val digit: Int,
+    override val playback: PlaybackState,
+) : Screen {
+    override val title: String get() = "Screen Lock"
+}
