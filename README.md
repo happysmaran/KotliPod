@@ -1,7 +1,7 @@
 # KotliPod
 
 An emulator of the first-generation iPod nano interface, written in Kotlin with Compose Multiplatform.
-See [PROPOSAL.md](PROPOSAL.md) for scope and schedule.
+See [PROPOSAL.md](PROPOSAL.md) for scope and schedule, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works and how to add a screen, and [RESULTS.md](RESULTS.md) for test and benchmark results.
 
 ## Run (desktop)
 
